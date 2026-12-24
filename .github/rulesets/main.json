@@ -62,7 +62,7 @@
             "integration_id": 15368
           },
           {
-            "context": "codeql",
+            "context": "code-analysis",
             "integration_id": 15368
           }
         ]

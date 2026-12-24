@@ -30,7 +30,8 @@ three groups:
   compresses data and has no tape storage, `--include-partial` is needed.
 - With `--include-partial`, reading stops for this group as soon as a file gains
   space while it is read, because a recall looks like that. One file may already have
-  been recalled. The exit status is 3.
+  been recalled, and a recall that shows no change in space is not noticed. The exit
+  status is 3.
 - `--include-offline` has no such stop. **Ask your storage administrators first**: they
   can usually recall many files in a better order.
 - The output counts the files of each group that were left out. These counts cover

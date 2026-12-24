@@ -295,3 +295,23 @@ def test_other_commands_never_open_files(storage: Storage, command: str) -> None
         options = ["-o", output] if command == "report" else []
         assert main([command, str(storage.snapshot), *options]) == 0
     assert storage.opened == []
+
+
+def test_a_file_that_becomes_stale_is_skipped(
+    storage: Storage, monkeypatch: pytest.MonkeyPatch, capsys: Capture
+) -> None:
+    storage.full("a", "b", "c")
+    storage.scan()
+    real = os.fstat
+
+    def fstat(descriptor: int) -> os.stat_result:
+        if os.readlink(f"/proc/self/fd/{descriptor}").endswith("/a"):
+            raise OSError(errno.ESTALE, os.strerror(errno.ESTALE))
+        return real(descriptor)
+
+    monkeypatch.setattr(os, "fstat", fstat)
+    capsys.readouterr()
+    assert storage.duplicates() == 3
+    output = capsys.readouterr().out
+    assert "a: Stale file handle" in output
+    assert "2 files of 293.0 KiB" in output

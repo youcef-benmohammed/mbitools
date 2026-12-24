@@ -28,7 +28,7 @@ jobs:
           uv export --locked --all-packages --no-emit-workspace -o "$RUNNER_TEMP/requirements.txt"
           uvx pip-audit@2.10.1 --strict --disable-pip --require-hashes -r "$RUNNER_TEMP/requirements.txt"
 
-  codeql:
+  code-analysis:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:

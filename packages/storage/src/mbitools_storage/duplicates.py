@@ -117,6 +117,9 @@ class _Reader:
             raise _Skipped(error.strerror or "cannot be opened") from error
         try:
             self._check(file, descriptor, os.fstat(descriptor))
+        except OSError as error:
+            os.close(descriptor)
+            raise _Skipped(error.strerror or "cannot be examined") from error
         except BaseException:
             os.close(descriptor)
             raise
