@@ -1,0 +1,13 @@
+# Architecture decision records
+
+Each record explains one decision that would be costly to reverse. To change a
+decision, add a new record that supersedes the old one.
+
+| Record | Status |
+|---|---|
+| [0001: Monorepo with independent packages](0001-monorepo-with-independent-packages.md) | Accepted |
+| [0002: Storage is permanently read-only](0002-storage-is-permanently-read-only.md) | Accepted |
+| [0003: Python and minimal dependencies](0003-python-and-minimal-dependencies.md) | Accepted |
+| [0004: Snapshot as the analysis boundary](0004-snapshot-as-the-analysis-boundary.md) | Accepted |
+
+New records use these headings: Status, Context, Decision, Consequences.
