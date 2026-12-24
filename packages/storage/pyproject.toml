@@ -1,0 +1,34 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "mbitools-storage"
+dynamic = ["version"]
+description = "Read-only analysis of scientific and HPC storage"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Youcef BEN MOHAMMED" }]
+keywords = ["bioinformatics", "disk-usage", "hpc", "storage"]
+classifiers = [
+    "Development Status :: 1 - Planning",
+    "Environment :: Console",
+    "Intended Audience :: Science/Research",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Topic :: Scientific/Engineering :: Bio-Informatics",
+    "Typing :: Typed",
+]
+dependencies = []
+
+[project.urls]
+Repository = "https://github.com/youcef-benmohammed/mbitools"
+Issues = "https://github.com/youcef-benmohammed/mbitools/issues"
+
+[project.scripts]
+mbi-storage = "mbitools_storage.cli:main"
+
+[tool.hatch.version]
+path = "src/mbitools_storage/__init__.py"

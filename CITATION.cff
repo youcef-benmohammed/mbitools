@@ -1,0 +1,9 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it using these metadata."
+title: "MBITools: My Bioinformatics Tools"
+type: software
+authors:
+  - family-names: "BEN MOHAMMED"
+    given-names: "Youcef"
+repository-code: "https://github.com/youcef-benmohammed/mbitools"
+license: MIT

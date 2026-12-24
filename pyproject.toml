@@ -1,0 +1,43 @@
+# Developer workspace. This root is not a distributable package.
+[tool.uv.workspace]
+members = ["packages/*"]
+
+[dependency-groups]
+dev = ["mypy>=2.5", "pytest>=9.2", "ruff>=0.17.8"]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 88
+src = ["packages/*/src"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "RUF", "TID251"]
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/**" = ["S101", "S603", "TID251"]
+
+# Enforces docs/adr/0002. Method calls such as Path.unlink() are not detected.
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"os.chmod".msg = "Read-only policy: see ADR 0002."
+"os.chown".msg = "Read-only policy: see ADR 0002."
+"os.remove".msg = "Read-only policy: see ADR 0002."
+"os.removedirs".msg = "Read-only policy: see ADR 0002."
+"os.rename".msg = "Read-only policy: see ADR 0002."
+"os.renames".msg = "Read-only policy: see ADR 0002."
+"os.replace".msg = "Read-only policy: see ADR 0002."
+"os.rmdir".msg = "Read-only policy: see ADR 0002."
+"os.truncate".msg = "Read-only policy: see ADR 0002."
+"os.unlink".msg = "Read-only policy: see ADR 0002."
+"os.utime".msg = "Read-only policy: see ADR 0002."
+"shutil.move".msg = "Read-only policy: see ADR 0002."
+"shutil.rmtree".msg = "Read-only policy: see ADR 0002."
+
+[tool.mypy]
+strict = true
+python_version = "3.11"
+files = ["packages/storage/src", "packages/storage/tests"]
+
+[tool.pytest.ini_options]
+testpaths = ["packages"]
+addopts = ["--import-mode=importlib", "--strict-markers", "--strict-config"]
+filterwarnings = ["error"]
