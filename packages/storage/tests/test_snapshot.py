@@ -20,6 +20,7 @@ from mbitools_storage.snapshot import (
     write_snapshot,
 )
 from mbitools_storage.summary import Summary, summarize
+from mbitools_storage.view import View
 
 
 def directory(id: int, parent: int | None, name: bytes) -> DirectoryRecord:
@@ -58,7 +59,7 @@ def summary_of(path: Path, *batches: Batch, top: int = 10) -> Summary:
     write_snapshot(path, batches, dict)
     db = open_snapshot(path)
     try:
-        return summarize(db, top)
+        return summarize(View(db), top)
     finally:
         db.close()
 
@@ -191,3 +192,30 @@ def test_other_schema_versions_are_rejected(tmp_path: Path) -> None:
     db.close()
     with pytest.raises(SnapshotError, match="format 99 is not supported"):
         open_snapshot(path)
+
+
+@pytest.mark.parametrize(
+    "damage",
+    [
+        "UPDATE directories SET parent_id = 1 WHERE id = 1",
+        "UPDATE directories SET parent_id = 3 WHERE id = 2",
+        "UPDATE directories SET parent_id = 99 WHERE id = 3",
+        "UPDATE files SET directory_id = 99",
+        "INSERT INTO omissions VALUES (99, NULL, 'error', 'EIO')",
+        "DELETE FROM directories",
+    ],
+)
+def test_damaged_directory_trees_are_rejected(tmp_path: Path, damage: str) -> None:
+    path = tmp_path / "s"
+    directories = [directory(1, None, b"/d"), directory(2, 1, b"a")]
+    directories.append(directory(3, 2, b"b"))
+    write_snapshot(
+        path, [Batch(directories=directories, files=[file(3, b"f", 1, 1)])], dict
+    )
+    with sqlite3.connect(path) as db:
+        db.execute(damage)
+    db.close()
+    db = open_snapshot(path)
+    with pytest.raises(SnapshotError, match="damaged"):
+        View(db)
+    db.close()

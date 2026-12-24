@@ -28,6 +28,18 @@ Then read the snapshot as often as you like, without touching the storage again:
 mbi-storage summary project.sqlite
 ```
 
+See what may be worth reviewing, such as temporary files, pipeline work directories,
+possible duplicates and inactive data:
+
+```bash
+mbi-storage findings project.sqlite
+```
+
+Findings are suggestions, never proof that data is safe to delete.
+[How findings are made](https://github.com/youcef-benmohammed/mbitools/blob/main/docs/findings.md)
+explains each rule and its limits.
+
+Add `--anonymous` to replace path and user names with codes before sharing results.
 Add `--format json` or `--format tsv` for other programs, and `--top N` to change
 the number of paths listed. In text and TSV, unusual characters in file names are
 escaped. In JSON, names that are not valid UTF-8 also have a `path_base64` field.

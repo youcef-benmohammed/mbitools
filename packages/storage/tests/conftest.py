@@ -8,6 +8,7 @@ from mbitools_storage.filesystem import detect
 from mbitools_storage.scanner import Scanner
 from mbitools_storage.snapshot import open_snapshot, write_snapshot
 from mbitools_storage.summary import Summary, summarize
+from mbitools_storage.view import View
 
 Summarizer = Callable[..., Summary]
 
@@ -45,7 +46,7 @@ def scan(tmp_path: Path) -> Summarizer:
         write_snapshot(path, scanner, dict)
         db = open_snapshot(path)
         try:
-            return summarize(db, top)
+            return summarize(View(db), top)
         finally:
             db.close()
 
