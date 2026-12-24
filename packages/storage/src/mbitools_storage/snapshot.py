@@ -58,7 +58,7 @@ def _uri(path: Path, parameters: str) -> str:
     return f"file:{quote_from_bytes(os.fsencode(path.absolute()))}?{parameters}"
 
 
-def _signed(value: int) -> int:
+def to_signed(value: int) -> int:
     """Map an unsigned 64-bit identifier to the signed range of SQLite."""
     return value - 2**64 if value >= 2**63 else value
 
@@ -74,8 +74,8 @@ def _file_row(record: FileRecord) -> tuple[object, ...]:
         _timestamp(record.mtime_ns),
         record.uid,
         record.gid,
-        _signed(record.device),
-        _signed(record.inode),
+        to_signed(record.device),
+        to_signed(record.inode),
         record.nlink,
     )
 

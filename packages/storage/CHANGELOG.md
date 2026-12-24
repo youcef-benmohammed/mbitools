@@ -10,3 +10,7 @@ This project follows [Semantic Versioning](https://semver.org/).
 - `mbi-storage findings` suggests temporary, intermediate, redundant, inactive and
   inefficiently stored data to review.
 - `--anonymous` hides path and user names in results.
+- `mbi-storage report` creates a self-contained HTML page.
+- `mbi-storage duplicates` confirms duplicates by reading files, on request only.
+- `mbi-storage compare` shows what changed between two snapshots.
+- `mbi-storage import` creates a snapshot from a list made by GNU find.

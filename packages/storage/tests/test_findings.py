@@ -134,7 +134,7 @@ def test_raw_data_in_temporary_directories_is_pointed_out(root: Path) -> None:
     write(root / "tmp" / "deep" / "S1.fastq.gz")
     (root / "tmp" / "empty.fastq").touch()
     evidence = findings(root).rules[0].examples[0].evidence
-    assert "CONTAINS 1 RAW DATA FILES" in evidence
+    assert evidence == "2 files, CONTAINS RAW DATA: 1"
 
 
 def test_temporary_files(root: Path) -> None:

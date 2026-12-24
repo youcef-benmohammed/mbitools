@@ -13,6 +13,8 @@ direct internet access. Its contributors are likely to know Python.
 
 - Support Linux and Python 3.11 or later.
 - Prefer the standard library. Each runtime dependency needs a justification.
+- Jinja2 is accepted for HTML reports, because its automatic escaping protects them
+  from hostile file names. It is currently the only direct dependency.
 - Consider a compiled component only if profiling on a real cluster shows that
   Python is the bottleneck.
 

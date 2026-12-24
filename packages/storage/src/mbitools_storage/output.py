@@ -8,6 +8,8 @@ import json
 from collections.abc import Iterator, Sequence
 from datetime import UTC, datetime
 
+from mbitools_storage.compare import Change, Comparison, size_change
+from mbitools_storage.duplicates import Duplicates
 from mbitools_storage.findings import CATEGORIES, Findings
 from mbitools_storage.summary import Summary
 from mbitools_storage.view import Usage
@@ -29,7 +31,7 @@ def printable(path: bytes) -> str:
     return "".join(characters)
 
 
-def _clean(value: object) -> str:
+def clean(value: object) -> str:
     """Escape a value from a snapshot, which may come from someone else."""
     return printable(str(value).encode("utf-8", "surrogatepass"))
 
@@ -63,7 +65,7 @@ def _json_usage(usage: Usage) -> dict[str, int]:
     }
 
 
-def _date(time_ns: int | None) -> str | None:
+def date_text(time_ns: int | None) -> str | None:
     if time_ns is None:
         return None
     return datetime.fromtimestamp(time_ns / 10**9, UTC).date().isoformat()
@@ -92,7 +94,7 @@ def summary_json(summary: Summary) -> str:
             {
                 **_json_path(p.path),
                 **_json_usage(p.usage),
-                "newest_file": _date(p.newest_ns),
+                "newest_file": date_text(p.newest_ns),
             }
             for p in summary.projects
         ],
@@ -160,7 +162,7 @@ def summary_tsv(summary: Summary) -> str:
     rows: list[tuple[object, ...]] = [
         ("total", None, *_numbers(summary.total), None),
         *(
-            ("project", printable(p.path), *_numbers(p.usage), _date(p.newest_ns))
+            ("project", printable(p.path), *_numbers(p.usage), date_text(p.newest_ns))
             for p in summary.projects
         ),
         *(
@@ -171,11 +173,11 @@ def summary_tsv(summary: Summary) -> str:
         *(("type", t.label, *_numbers(t.usage), None) for t in summary.types),
         *(("age", a.label, *_numbers(a.usage), None) for a in summary.ages),
         *(
-            ("owner", o.uid, *_numbers(o.usage), _clean(o.name or ""))
+            ("owner", o.uid, *_numbers(o.usage), clean(o.name or ""))
             for o in summary.owners
         ),
         *(
-            (_clean(o.reason), printable(o.path), *none, _clean(o.detail))
+            (clean(o.reason), printable(o.path), *none, clean(o.detail))
             for o in summary.omissions
         ),
     ]
@@ -214,16 +216,35 @@ FINDINGS_NOTICE = (
 )
 
 
+FROM_LIST = (
+    "This snapshot was made from a list, so items that the list left out are unknown."
+)
+
+
+def warnings(result: Summary | Findings) -> list[str]:
+    """Return what limits the reliability of a result."""
+    if isinstance(result, Summary):
+        errors = result.omission_counts["error"]
+    else:
+        errors = result.unreadable
+    found = [INCOMPLETE] if errors else []
+    if result.metadata.get("source") == "list":
+        found.append(FROM_LIST)
+    if not result.allocation_reported:
+        found.append(NO_ALLOCATION)
+    return found
+
+
 def summary_text(summary: Summary) -> str:
     """Format a summary for a terminal."""
     return "\n".join(_summary_lines(summary))
 
 
 def _header(metadata: dict[str, object]) -> Iterator[str]:
-    yield f"Root:         {_clean(metadata.get('root'))}"
-    yield f"Filesystem:   {_clean(metadata.get('filesystem_type') or 'unknown')}"
+    yield f"Root:         {clean(metadata.get('root'))}"
+    yield f"Filesystem:   {clean(metadata.get('filesystem_type') or 'unknown')}"
     started, finished = metadata.get("started_at"), metadata.get("finished_at")
-    yield f"Scanned:      {_clean(started)} to {_clean(finished)}"
+    yield f"Scanned:      {clean(started)} to {clean(finished)}"
 
 
 def _summary_lines(summary: Summary) -> Iterator[str]:
@@ -239,16 +260,14 @@ def _summary_lines(summary: Summary) -> Iterator[str]:
         f"{counts['boundary']:,} other filesystems or mounts, "
         f"{counts['excluded']:,} excluded"
     )
-    if counts["error"]:
-        yield from ("", f"WARNING: {INCOMPLETE}")
-    if not summary.allocation_reported:
-        yield from ("", f"WARNING: {NO_ALLOCATION}")
+    for warning in warnings(summary):
+        yield from ("", f"WARNING: {warning}")
 
     yield from _table(
         f"Directories below the root ({summary.project_count:,} in total)",
         "Path [newest file]",
         [
-            (p.usage, f"{printable(p.path)} [{_date(p.newest_ns) or 'none'}]")
+            (p.usage, f"{printable(p.path)} [{date_text(p.newest_ns) or 'none'}]")
             for p in summary.projects
         ],
     )
@@ -263,12 +282,12 @@ def _summary_lines(summary: Summary) -> Iterator[str]:
     ):
         rows = [(g.usage, f"{g.label} ({g.usage.files:,})") for g in groups]
         yield from _table(title, column, rows)
-    owners = [(o.usage, f"{_clean(o.name or o.uid)} ({o.uid})") for o in summary.owners]
+    owners = [(o.usage, f"{clean(o.name or o.uid)} ({o.uid})") for o in summary.owners]
     yield from _table("Owners", "Owner", owners)
     if summary.omissions:
         yield from ("", "Not included")
         for o in summary.omissions:
-            yield f"  {_clean(o.reason)} ({_clean(o.detail)}): {printable(o.path)}"
+            yield f"  {clean(o.reason)} ({clean(o.detail)}): {printable(o.path)}"
         hidden = sum(counts.values()) - len(summary.omissions)
         if hidden > 0:
             yield f"  ... and {hidden:,} more"
@@ -286,10 +305,8 @@ def _findings_lines(findings: Findings) -> Iterator[str]:
         f"Items smaller than {human_size(findings.min_size)} are left out. "
         f"'Old' means {findings.older_than_days:,} days before the scan."
     )
-    if findings.unreadable:
-        yield from ("", f"WARNING: {INCOMPLETE}")
-    if not findings.allocation_reported:
-        yield from ("", f"WARNING: {NO_ALLOCATION}")
+    for warning in warnings(findings):
+        yield from ("", f"WARNING: {warning}")
     if not findings.rules:
         yield from ("", "Nothing to review was found.")
     category = None
@@ -326,3 +343,150 @@ def _rows(column: str, rows: list[tuple[Usage, str]]) -> Iterator[str]:
         allocated = human_size(usage.allocated_bytes)
         apparent = human_size(usage.apparent_bytes)
         yield f"{allocated:>12} {apparent:>12}  {text}"
+
+
+READING_NOTICE = "Identical contents do not mean that a copy is unneeded."
+
+
+def duplicates_json(result: Duplicates) -> str:
+    """Format confirmed duplicates as versioned JSON."""
+    content: dict[str, object] = {
+        "min_size_bytes": result.min_size,
+        "unallocated_files_ignored": result.unallocated_count,
+        "files_compared": result.files_compared,
+        "bytes_read": result.bytes_read,
+        "group_count": result.group_count,
+        "extra_copies": _json_usage(result.extra),
+        "groups": [
+            {
+                "sha256": g.sha256,
+                "size_bytes": g.size,
+                "extra_copies": _json_usage(g.extra),
+                "files": [_json_path(path) for path in g.paths],
+            }
+            for g in result.groups
+        ],
+        "skipped_count": result.skipped_count,
+        "skipped": [{**_json_path(s.path), "reason": s.reason} for s in result.skipped],
+    }
+    return _json("duplicates", result.metadata, content)
+
+
+def duplicates_tsv(result: Duplicates) -> str:
+    """Format as one row per file. Files with the same SHA-256 are identical."""
+    rows = [
+        (g.sha256, g.size, printable(path)) for g in result.groups for path in g.paths
+    ]
+    return _tsv("sha256 size_bytes path", rows)
+
+
+def duplicates_text(result: Duplicates) -> str:
+    """Format confirmed duplicates for a terminal."""
+    return "\n".join(_duplicates_lines(result))
+
+
+def _duplicates_lines(result: Duplicates) -> Iterator[str]:
+    yield from _header(result.metadata)
+    yield (
+        f"Compared:     {result.files_compared:,} files of the same size, reading "
+        f"{human_size(result.bytes_read)}"
+    )
+    yield (
+        f"Duplicates:   {result.group_count:,} groups; extra copies use "
+        f"{human_size(result.extra.allocated_bytes)} allocated, "
+        f"{human_size(result.extra.apparent_bytes)} apparent"
+    )
+    if result.unallocated_count:
+        yield (
+            f"Not read:     {result.unallocated_count:,} files that use no space, "
+            "because they may be on tape"
+        )
+    yield from ("", READING_NOTICE)
+    for g in result.groups:
+        yield from ("", f"{len(g.paths)} files of {human_size(g.size)}")
+        yield from (f"  {printable(path)}" for path in g.paths)
+    if result.group_count > len(result.groups):
+        yield f"... and {result.group_count - len(result.groups):,} more groups"
+    if result.skipped_count:
+        yield from ("", f"WARNING: {result.skipped_count:,} files were not compared")
+        yield from (f"  {printable(s.path)}: {s.reason}" for s in result.skipped)
+
+
+def _status(change: Change) -> str:
+    if change.before is None:
+        return "new"
+    return "removed" if change.after is None else "changed"
+
+
+def compare_json(result: Comparison) -> str:
+    """Format a comparison as versioned JSON."""
+
+    def usage(value: Usage | None) -> dict[str, int] | None:
+        return None if value is None else _json_usage(value)
+
+    content: dict[str, object] = {
+        "after": result.after,
+        "warnings": result.warnings,
+        "depth": result.depth,
+        "total": {
+            "before": usage(result.total.before),
+            "after": usage(result.total.after),
+        },
+        "changed_count": result.changed_count,
+        "changes": [
+            {
+                **_json_path(c.path),
+                "status": _status(c),
+                "before": usage(c.before),
+                "after": usage(c.after),
+            }
+            for c in result.changes
+        ],
+    }
+    return _json("comparison", result.before, content)
+
+
+def compare_tsv(result: Comparison) -> str:
+    """Format a comparison as one row per directory."""
+    rows = [
+        (
+            printable(c.path) or ".",
+            _status(c),
+            size_change(c),
+            size_change(c, allocated=False),
+            (c.after or Usage()).files - (c.before or Usage()).files,
+        )
+        for c in (result.total, *result.changes)
+    ]
+    header = "path status allocated_change apparent_change files_change"
+    return _tsv(header, rows)
+
+
+def compare_text(result: Comparison) -> str:
+    """Format a comparison for a terminal."""
+    return "\n".join(_compare_lines(result))
+
+
+def _signed_size(size: int) -> str:
+    return f"{'-' if size < 0 else '+'}{human_size(abs(size))}"
+
+
+def _compare_lines(result: Comparison) -> Iterator[str]:
+    for label, metadata in (("Before", result.before), ("After", result.after)):
+        when = clean(metadata.get("started_at"))
+        yield f"{label + ':':8}{clean(metadata.get('root'))}, {when}"
+    for warning in result.warnings:
+        yield from ("", f"WARNING: {warning}")
+    yield from ("", f"{'Allocated':>12} {'Apparent':>12} {'Files':>12}  Directory")
+    for c in (result.total, *result.changes):
+        files = (c.after or Usage()).files - (c.before or Usage()).files
+        name = printable(c.path) or "Total"
+        status = "" if _status(c) == "changed" else f" ({_status(c)})"
+        yield (
+            f"{_signed_size(size_change(c)):>12} "
+            f"{_signed_size(size_change(c, allocated=False)):>12} "
+            f"{files:>+12,}  {name}{status}"
+        )
+    if result.changed_count > len(result.changes):
+        hidden = result.changed_count - len(result.changes)
+        yield f"... and {hidden:,} more changed directories"

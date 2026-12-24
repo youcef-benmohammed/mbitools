@@ -18,7 +18,7 @@ faster ways to list metadata, but the project cannot test them yet.
   safe fallback. The filesystem type and mount options are recorded as facts only.
 - The extension point is the record stream in `records.py`. Any iterable of
   `Batch` can fill a snapshot, so analysis and reports never depend on the source.
-- There is no adapter class or registry until a second source exists.
+- There is no adapter class or registry. Two sources did not need one.
 
 A source must follow this contract:
 
@@ -31,8 +31,9 @@ A source must follow this contract:
 
 ## Consequences
 
-- A future source, such as an import of `lfs find` or GPFS policy output, needs no
-  change to analysis. If it cannot supply a field, the snapshot format must change.
+- `mbi-storage import`, which reads a list made by GNU find, was the first check of
+  this contract. It needed no change to analysis.
+- A future source, such as `lfs find` or GPFS policy output, can follow it. If it cannot supply a field, the snapshot format must change.
 - The generic scanner may be slower than a specific tool.
 - Support is claimed only for filesystems that have been tested. The list is in
   [`docs/filesystems.md`](../filesystems.md).
