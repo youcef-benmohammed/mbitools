@@ -31,6 +31,9 @@ or a production cluster. This limit is stated in the
    | Workflow | `release.yml` |
    | Environment | `pypi` |
 
+   Check that it is listed under **Pending publishers**. After the first upload, it
+   belongs to the project and needs no more changes.
+
 No token is needed or stored.
 
 ## Each release
@@ -45,13 +48,13 @@ No token is needed or stored.
    git push origin storage-v0.1.0
    ```
 
+   The name must start with `storage-v`, or nothing happens.
+
 2. The **Release** workflow tests the code, checks the version, builds twice to prove
    that the result is the same, and waits. Compare the checksums in its log with your
    own build, then approve the `pypi` step.
 3. Create the GitHub release from the tag, with the changelog section as its text.
 4. Install it from PyPI in a new environment, and run `mbi-storage --version`.
-5. For the first release, remove the note about PyPI from
-   [Installation](storage/installation.md) and use `pip install mbitools-storage`.
 
 ## Build it yourself
 

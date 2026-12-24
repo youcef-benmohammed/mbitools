@@ -3,8 +3,9 @@
 **My Bioinformatics Tools**: independent, interoperable tools for practical
 problems in bioinformatics and scientific computing.
 
-> **Status: beta.** Storage 0.1.0 is complete but not published on PyPI yet.
-> [Install it from this repository](docs/storage/installation.md).
+> **Status: beta.** Storage 0.1.0 is on
+> [PyPI](https://pypi.org/project/mbitools-storage/).
+> [Install it](docs/storage/installation.md).
 
 ## Applications
 
