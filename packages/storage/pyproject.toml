@@ -13,7 +13,7 @@ license-files = ["LICENSE"]
 authors = [{ name = "Youcef BEN MOHAMMED" }]
 keywords = ["bioinformatics", "disk-usage", "hpc", "storage"]
 classifiers = [
-    "Development Status :: 2 - Pre-Alpha",
+    "Development Status :: 4 - Beta",
     "Environment :: Console",
     "Intended Audience :: Science/Research",
     "Operating System :: POSIX :: Linux",

@@ -2,8 +2,8 @@
 
 Read-only analysis of scientific and HPC storage.
 
-> **Status: early development, not released.** The snapshot and output formats can
-> change. It has not been tested on Lustre, GPFS or NFS
+> **Status: release candidate, not published.** The snapshot and output formats can
+> change before 1.0. It has not been tested on Lustre, GPFS or NFS
 > ([details](https://github.com/youcef-benmohammed/mbitools/blob/main/docs/filesystems.md)).
 
 ## Install
@@ -61,7 +61,7 @@ job rather than on a login node.
 
 - `--max-rate N` limits metadata operations per second.
 - `--threads N` sets how many directories are read at once (default: 4). Use
-  `--threads 1` on a local disk, where it is usually faster.
+  `--threads 1` on a local disk, where it can be several times faster.
 - `--exclude PATTERN` skips files and directories by name.
 
 For example, with Slurm:
@@ -102,8 +102,8 @@ mbi-storage import project.list -o project.sqlite
 - Only `duplicates` reads file contents. It skips files that use no space, such as
   files moved to tape, because reading them would bring them back.
 - Reading directories or files that you do not own can update their access time.
-- Snapshots and reports contain paths and user names, which can be sensitive. Only you can read
-  these files by default. Anything you share from them can reveal names.
+- Snapshots and reports contain paths and user names, which can be sensitive. Only
+  you can read these files by default. Anything you share from them can reveal names.
 
 ## License
 

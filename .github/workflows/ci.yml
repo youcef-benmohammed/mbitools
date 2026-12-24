@@ -57,7 +57,9 @@ jobs:
       - name: Install the wheel in a clean environment
         run: |
           uv venv "$RUNNER_TEMP/clean"
-          uv pip install --python "$RUNNER_TEMP/clean" dist/*.whl
+          uv pip install --python "$RUNNER_TEMP/clean" dist/*.tar.gz
+          "$RUNNER_TEMP/clean/bin/mbi-storage" --version
+          uv pip install --python "$RUNNER_TEMP/clean" --reinstall dist/*.whl
           "$RUNNER_TEMP/clean/bin/mbi-storage" --version
       - name: Use the installed package
         working-directory: ${{ runner.temp }}

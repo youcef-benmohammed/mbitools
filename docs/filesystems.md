@@ -20,6 +20,9 @@ filesystem. That is a design goal, not proof that every filesystem works.
 | Reading a directory without updating its access time | Tried on directories you own | Opened normally |
 | Allocated space | Whether any file reports some | Warning, and ranking by apparent size |
 
+If scanning is too slow or not allowed, `mbi-storage import` can read a list made by
+GNU find instead.
+
 There are currently **no filesystem-specific optimizations**. See
 [decision 0005](adr/0005-filesystem-portability.md) for how they can be added.
 
@@ -46,5 +49,7 @@ them with `--exclude`, for example `--exclude '.snapshot*'`.
 ## Known limits
 
 - Paths longer than the Linux limit of 4,096 bytes are reported as errors.
-- Python's global interpreter lock limits the benefit of threads. With no storage
-  latency, one thread is fastest.
+- Python's global interpreter lock limits the benefit of threads. On a fast
+  local disk, one thread was 7 times faster than the default of four (610,000 entries:
+  5 s and 40 s). With a simulated delay, more threads were faster. The best default
+  for real shared storage has not been measured.
