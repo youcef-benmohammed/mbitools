@@ -9,7 +9,7 @@ filesystem. That is a design goal, not proof that every filesystem works.
 |---|---|
 | ext4 | Automated tests |
 | tmpfs, overlay, bind mounts | Checked manually |
-| Lustre, GPFS/Spectrum Scale, NFS, others | **Not tested yet**; planned as a separate validation milestone |
+| Lustre, GPFS/Spectrum Scale, NFS, others | **Not tested yet**; see the [validation checklist](hpc-validation.md) |
 
 ## What is detected
 
@@ -19,11 +19,13 @@ filesystem. That is a design goal, not proof that every filesystem works.
 | Nested filesystems | Device numbers and mount table | Device numbers only |
 | Reading a directory without updating its access time | Tried on directories you own | Opened normally |
 | Allocated space | Whether any file reports some | Warning, and ranking by apparent size |
+| Offline files, only for `duplicates` | Space used, and the Lustre layout | [Not read when in doubt](offline-files.md), but some systems hide it |
 
 If scanning is too slow or not allowed, `mbi-storage import` can read a list made by
 GNU find instead.
 
-There are currently **no filesystem-specific optimizations**. See
+The Lustre layout is the only information specific to one filesystem. There are
+**no filesystem-specific optimizations**. See
 [decision 0005](adr/0005-filesystem-portability.md) for how they can be added.
 
 ## How to read the numbers

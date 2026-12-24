@@ -28,6 +28,10 @@ Other applications will be considered only after Storage is used in practice.
 - [Architecture](docs/architecture.md)
 - [How findings are made](docs/findings.md)
 - [Filesystem support](docs/filesystems.md)
+- [Files on tape and other offline storage](docs/offline-files.md)
+- [Performance on shared storage](docs/performance.md)
+- [HPC validation checklist](docs/hpc-validation.md)
+- [Repository security settings](docs/repository-settings.md)
 - [Architecture decisions](docs/adr/README.md)
 - [Security policy](SECURITY.md)
 

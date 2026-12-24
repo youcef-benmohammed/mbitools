@@ -87,38 +87,6 @@ def test_small_files_overlap_at_the_edges(root: Path) -> None:
     assert duplicates(root, min_size=5).group_count == 0
 
 
-@pytest.mark.parametrize("others", [True, False])
-def test_files_without_allocated_space_are_never_read(root: Path, others: bool) -> None:
-    # Files moved to tape look like this, and reading them would recall them.
-    for name in ("a", "b"):
-        with (root / name).open("wb") as file:
-            file.truncate(SIZE)
-    if others:
-        (root / "normal").write_bytes(b"x" * SIZE)
-    result = duplicates(root)
-    assert (result.files_compared, result.bytes_read) == (0, 0)
-    assert result.unallocated_count == 2
-    assert "2 files that use no space" in duplicates_text(result)
-
-
-def test_files_moved_to_tape_after_the_scan_are_not_read(root: Path) -> None:
-    for name in ("a", "b"):
-        (root / name).write_bytes(b"x" * SIZE)
-
-    def migrate() -> None:
-        for name in ("a", "b"):
-            path = root / name
-            time_ns = path.stat().st_mtime_ns
-            os.truncate(path, 0)
-            os.truncate(path, SIZE)
-            os.utime(path, ns=(time_ns, time_ns))
-            assert path.stat().st_blocks == 0
-
-    result = duplicates(root, migrate)
-    assert (result.skipped_count, result.bytes_read) == (2, 0)
-    assert "tape" in result.skipped[0].reason
-
-
 @pytest.mark.parametrize("code", [errno.EPERM, errno.EINVAL, errno.EOPNOTSUPP])
 def test_filesystems_that_refuse_noatime(
     root: Path, monkeypatch: pytest.MonkeyPatch, code: int

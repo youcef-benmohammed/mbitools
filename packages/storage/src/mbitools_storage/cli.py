@@ -133,9 +133,10 @@ def _parser() -> argparse.ArgumentParser:
     )
     scan.add_argument(
         "--threads",
-        type=_positive,
+        type=_threads,
         default=4,
-        help="directories to read at the same time (default: %(default)s)",
+        help="directories to read at the same time, from 1 to 64 (default: "
+        "%(default)s). More can slow shared storage for everyone",
     )
     scan.add_argument(
         "--max-rate",
@@ -227,8 +228,8 @@ def _parser() -> argparse.ArgumentParser:
         parents=[snapshot, formats],
         help="confirm duplicate files by reading them",
         description="Compare the contents of files that have the same size. This READS "
-        "FILES, which can take long and load shared storage. Files that use no space, "
-        "such as those moved to tape, are never read.",
+        "FILES, which can take long and load shared storage. Files that may be on tape "
+        "or other slow storage are not read, unless you ask for it.",
         allow_abbrev=False,
     )
     duplicates.add_argument(
@@ -243,6 +244,18 @@ def _parser() -> argparse.ArgumentParser:
         type=_read_rate,
         metavar="SIZE",
         help="limit on bytes read per second, for example 100M",
+    )
+    duplicates.add_argument(
+        "--include-partial",
+        action="store_true",
+        help="also read files that use less space than their size. This is normal for "
+        "sparse and compressed files, but reading others MAY RECALL THEM FROM TAPE",
+    )
+    duplicates.add_argument(
+        "--include-offline",
+        action="store_true",
+        help="also read files that seem to be offline, which CAN RECALL THEM FROM "
+        "TAPE. Ask your storage administrators first. Includes --include-partial",
     )
     duplicates.set_defaults(run=_duplicates)
 
@@ -299,6 +312,13 @@ def _positive(text: str) -> int:
         value = 0
     if value < 1:
         raise argparse.ArgumentTypeError("must be a whole number greater than 0")
+    return value
+
+
+def _threads(text: str) -> int:
+    value = _positive(text)
+    if value > 64:
+        raise argparse.ArgumentTypeError("must be at most 64")
     return value
 
 
@@ -460,9 +480,12 @@ def _duplicates(arguments: argparse.Namespace) -> int:
             top=arguments.top,
             min_size=arguments.min_size,
             max_bytes_per_second=arguments.max_read_rate,
+            include_partial=arguments.include_partial,
+            include_offline=arguments.include_offline,
         )
     print(_DUPLICATES_FORMATS[arguments.format](result))
-    return EXIT_INCOMPLETE if result.skipped_count else EXIT_OK
+    incomplete = result.skipped_count or result.recall_suspected
+    return EXIT_INCOMPLETE if incomplete else EXIT_OK
 
 
 def _compare(arguments: argparse.Namespace) -> int:

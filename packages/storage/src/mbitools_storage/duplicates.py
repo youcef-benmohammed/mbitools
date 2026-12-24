@@ -10,6 +10,7 @@ from itertools import groupby
 from typing import NamedTuple
 
 from mbitools_storage.filesystem import open_keeping_atime
+from mbitools_storage.residency import Residency, by_space, residency
 from mbitools_storage.snapshot import to_signed
 from mbitools_storage.view import Paths, Usage, View
 
@@ -38,7 +39,8 @@ class SkippedFile:
 class Duplicates:
     metadata: dict[str, object]
     min_size: int
-    unallocated_count: int
+    not_read: dict[Residency, Usage]  # Left out on purpose, by reason.
+    recall_suspected: bool
     files_compared: int
     bytes_read: int
     group_count: int
@@ -62,10 +64,24 @@ class _Skipped(Exception):
     """A file cannot be compared."""
 
 
-class _Reader:
-    """Read files that have not changed since the scan."""
+class _NotOnDisk(Exception):
+    """Reading a file could recall it from slower storage."""
 
-    def __init__(self, max_bytes_per_second: int | None) -> None:
+    def __init__(self, state: Residency) -> None:
+        super().__init__(state)
+        self.state = state
+
+
+class _Reader:
+    """Read files that have not changed since the scan and are allowed to be read."""
+
+    def __init__(
+        self,
+        max_bytes_per_second: int | None,
+        allowed: Iterable[Residency] = ("on-disk",),
+    ) -> None:
+        self._allowed = set(allowed)
+        self.recall_suspected = False
         self._limit = max_bytes_per_second
         self._chunk = min(_CHUNK, max_bytes_per_second or _CHUNK)
         self._due = 0.0
@@ -82,17 +98,33 @@ class _Reader:
                 time.sleep(delay)
         return data
 
+    def check(self, file: _Candidate) -> None:
+        """Raise an exception if the file must not be read. This does not open it."""
+        state = by_space(file.size, file.allocated)
+        if state == "offline" and state not in self._allowed:
+            raise _NotOnDisk(state)
+        try:
+            info = os.lstat(file.path)
+        except OSError as error:
+            raise _Skipped(error.strerror or "cannot be examined") from error
+        self._check(file, file.path, info)
+
     def _open(self, file: _Candidate) -> int:
+        self.check(file)  # Opening can already be enough to start a recall.
         try:
             descriptor = open_keeping_atime(file.path, _FLAGS)
         except OSError as error:
             raise _Skipped(error.strerror or "cannot be opened") from error
-        self._check(file, descriptor)
+        try:
+            self._check(file, descriptor, os.fstat(descriptor))
+        except BaseException:
+            os.close(descriptor)
+            raise
         return descriptor
 
-    @staticmethod
-    def _check(file: _Candidate, descriptor: int) -> None:
-        info = os.fstat(descriptor)
+    def _check(
+        self, file: _Candidate, target: bytes | int, info: os.stat_result
+    ) -> None:
         same = (
             stat.S_ISREG(info.st_mode)
             and info.st_size == file.size
@@ -100,18 +132,28 @@ class _Reader:
             and to_signed(info.st_ino) == file.inode
         )
         if not same:
-            os.close(descriptor)
             raise _Skipped("changed since the scan")
-        if info.st_blocks == 0:
-            os.close(descriptor)
-            raise _Skipped("uses no space since the scan, so it may be on tape")
+        state = residency(target, info)
+        if state not in self._allowed:
+            raise _NotOnDisk(state)
+
+    def _notice_recall(self, before: os.stat_result, descriptor: int) -> None:
+        """Stop reading doubtful files if this one gained space while it was read."""
+        if "offline" in self._allowed or before.st_blocks * 512 >= before.st_size:
+            return
+        if os.fstat(descriptor).st_blocks > before.st_blocks:
+            self.recall_suspected = True
+            self._allowed = {"on-disk"}
 
     def edges(self, file: _Candidate) -> bytes:
         """Hash the start and end, which is enough to tell most files apart."""
         descriptor = self._open(file)
         try:
+            before = os.fstat(descriptor)
             data = self._read(descriptor, _EDGE, 0)
+            self._notice_recall(before, descriptor)
             data += self._read(descriptor, _EDGE, max(0, file.size - _EDGE))
+            self._notice_recall(before, descriptor)
         except OSError as error:
             raise _Skipped(error.strerror or "cannot be read") from error
         finally:
@@ -124,7 +166,9 @@ class _Reader:
         total = 0
         descriptor = self._open(file)
         try:
+            before = os.fstat(descriptor)
             while data := self._read(descriptor, self._chunk, total):
+                self._notice_recall(before, descriptor)
                 digest.update(data)
                 total += len(data)
             changed = os.fstat(descriptor).st_mtime_ns != file.mtime_ns
@@ -143,10 +187,33 @@ def find_duplicates(
     top: int = 20,
     min_size: int = 1024**2,
     max_bytes_per_second: int | None = None,
+    include_partial: bool = False,
+    include_offline: bool = False,
 ) -> Duplicates:
-    """Compare the contents of files that have the same size."""
-    reader = _Reader(max_bytes_per_second)
-    result = Duplicates(view.metadata, min_size, 0, 0, 0, 0, Usage(), [], 0, [])
+    """Compare the contents of files that have the same size.
+
+    Only files that are entirely on disk are read, unless the caller accepts that
+    partly stored or offline files may be recalled from slower storage.
+    """
+    allowed: list[Residency] = ["on-disk"]
+    if include_partial or include_offline:
+        allowed.append("partial")
+    if include_offline:
+        allowed.append("offline")
+    reader = _Reader(max_bytes_per_second, allowed)
+    result = Duplicates(
+        metadata=view.metadata,
+        min_size=min_size,
+        not_read={"offline": Usage(), "partial": Usage()},
+        recall_suspected=False,
+        files_compared=0,
+        bytes_read=0,
+        group_count=0,
+        extra=Usage(),
+        groups=[],
+        skipped_count=0,
+        skipped=[],
+    )
 
     def split(
         files: Iterable[_Candidate], key: Callable[[_Candidate], bytes]
@@ -156,24 +223,25 @@ def find_duplicates(
         for file in files:
             try:
                 groups.setdefault(key(file), []).append(file)
+            except _NotOnDisk as reason:
+                result.not_read[reason.state].add(1, file.size, file.allocated)
             except _Skipped as reason:
                 result.skipped_count += 1
                 if len(result.skipped) < top:
                     result.skipped.append(SkippedFile(file.shown, str(reason)))
+        result.recall_suspected = reader.recall_suspected
         return ((digest, group) for digest, group in groups.items() if len(group) > 1)
 
-    # Files moved to tape keep their size but use no space here. Reading them would
-    # bring them back, which can take hours and fill the filesystem. If no file uses
-    # space, all of them may be on tape, so there is no exception for that case.
-    result.unallocated_count = view.db.execute(
-        "SELECT COUNT(*) FROM files "
-        "WHERE kind = 'file' AND size >= ? AND allocated <= 0",
-        (max(min_size, 1),),
-    ).fetchone()[0]
+    def readable(file: _Candidate) -> bytes:
+        reader.check(file)
+        return b""
+
     groups: list[DuplicateGroup] = []
     for size, candidates in _candidates(view, min_size):
-        result.files_compared += len(candidates)
-        for _, similar in split(candidates, reader.edges):
+        # First without opening anything: often too few files are left to compare.
+        files = [file for _, found in split(candidates, readable) for file in found]
+        result.files_compared += len(files)
+        for _, similar in split(files, reader.edges):
             for digest, same in split(similar, reader.contents):
                 extra = Usage(
                     len(same) - 1,
@@ -195,7 +263,7 @@ def find_duplicates(
 
 def _candidates(view: View, min_size: int) -> Iterator[tuple[int, list[_Candidate]]]:
     """Yield distinct files that share their size, largest sizes first."""
-    where = "kind = 'file' AND size >= :minimum AND allocated > 0"
+    where = "kind = 'file' AND size >= :minimum"
     rows = view.db.execute(
         "SELECT size, directory_id, name, allocated, mtime_ns, device, inode "  # noqa: S608
         f"FROM files WHERE {where} AND size IN ("

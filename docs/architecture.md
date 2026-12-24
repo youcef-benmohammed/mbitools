@@ -20,6 +20,7 @@ import (listing.py) ─┘                (SQLite)                ├─ finding
 | `view.py` | Totals, hard links, paths and anonymous names, shared by every analysis |
 | `summary.py`, `findings.py`, `compare.py` | Analyses that use only the snapshot |
 | `duplicates.py` | The only code that reads file contents |
+| `residency.py` | Decide whether a file is on disk, before it is read |
 | `output.py`, `report.py` | Text, JSON, TSV and HTML. Untrusted names are escaped here |
 | `cli.py` | Commands, options and exit codes |
 
