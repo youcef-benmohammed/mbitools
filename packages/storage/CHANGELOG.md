@@ -4,4 +4,6 @@ This project follows [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
-- Package skeleton with the `mbi-storage` command (`--version` and `--help` only).
+- `mbi-storage scan` records the metadata of a directory tree in a snapshot.
+- `mbi-storage summary` shows totals, largest directories and files, and owners as
+  text, JSON or TSV.

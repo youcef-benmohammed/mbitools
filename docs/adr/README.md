@@ -9,5 +9,6 @@ decision, add a new record that supersedes the old one.
 | [0002: Storage is permanently read-only](0002-storage-is-permanently-read-only.md) | Accepted |
 | [0003: Python and minimal dependencies](0003-python-and-minimal-dependencies.md) | Accepted |
 | [0004: Snapshot as the analysis boundary](0004-snapshot-as-the-analysis-boundary.md) | Accepted |
+| [0005: Generic scanning first, filesystem-specific sources later](0005-filesystem-portability.md) | Accepted |
 
 New records use these headings: Status, Context, Decision, Consequences.
