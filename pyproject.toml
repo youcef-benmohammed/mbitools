@@ -15,6 +15,7 @@ select = ["E", "F", "W", "I", "B", "UP", "S", "RUF", "TID251"]
 
 [tool.ruff.lint.per-file-ignores]
 "**/tests/**" = ["S101", "S603", "S607", "TID251"]
+"**/validation/**" = ["S603", "S607"]
 
 # Enforces docs/adr/0002. Method calls such as Path.unlink() are not detected.
 [tool.ruff.lint.flake8-tidy-imports.banned-api]

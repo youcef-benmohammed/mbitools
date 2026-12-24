@@ -337,9 +337,10 @@ def _parser() -> argparse.ArgumentParser:
     importer = commands.add_parser(
         "import",
         help="create a snapshot from a list made by GNU find",
-        description="Create a snapshot from a list, for example one made by an "
-        "administrator. Create the list with: find /absolute/path -xdev "
-        f"-printf '{FIND_FORMAT.replace('%', '%%')}'",
+        description="Create a snapshot from a list, for example one made by an\n"
+        "administrator with this command and an absolute path:\n\n"
+        f"  find /data/project -xdev -printf '{FIND_FORMAT}' > project.list",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
         allow_abbrev=False,
     )
     importer.add_argument("list", help="list to read, or - for standard input")

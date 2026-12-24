@@ -2,6 +2,48 @@
 
 This project follows [Semantic Versioning](https://semver.org/).
 
+## 0.1.0
+
+The first version meant for publication. Its features are listed under 0.1.0rc1 below, and its limits
+in the [documentation](https://github.com/youcef-benmohammed/mbitools/blob/main/docs/storage/limitations.md).
+
+### Added
+
+- `summary` and `report` show files that hold data but use no space, which may be on
+  tape.
+- `compare --anonymous`.
+- A script that checks Storage on a real filesystem, in `validation/validate.py`.
+- Progress in log files, once a minute.
+
+### Changed
+
+- A scan stopped by SIGTERM, for example by Slurm, says that its snapshot is incomplete
+  and ends with status 143.
+- The snapshot can be on another filesystem that is mounted below the scanned
+  directory.
+- The JSON of `compare` and other commands gives the exact root, with `root_base64` if
+  it is not valid UTF-8.
+- The summary of an imported list shows one date, `Listed`.
+
+### Fixed
+
+- `import --help` showed a `find` command that made unusable lists.
+- Special characters in the root directory were escaped twice.
+- Names that the terminal's character set does not have stopped the output. TSV and
+  JSON are now always UTF-8.
+- Damaged or crafted snapshots could end with a Python traceback.
+- Impossible numbers in an imported list could end with an unclear message.
+- `duplicates` could follow a file that was still being written without end.
+- Hard-linked special files were counted as the file type of their name.
+- An unfinished report was not described as incomplete.
+- System errors show the reason and the path without Python's notation.
+
+### Tested on
+
+- ext4, XFS, btrfs, tmpfs, overlay, FUSE, NFS 3 and 4.2, and Lustre 2.17.90 with HSM,
+  all in virtual machines. Not on GPFS, a tape library or a production cluster.
+- Slurm 23.11, including cancelled and timed-out jobs.
+
 ## 0.1.0rc2
 
 Not published. It replaces 0.1.0rc1, which was never published either.

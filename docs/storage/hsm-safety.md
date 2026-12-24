@@ -1,4 +1,4 @@
-# Files on tape and other offline storage
+# HSM safety guide: files on tape and other offline storage
 
 Hierarchical storage management (HSM) moves file contents to tape or slower disks. The
 file keeps its name and size, and reading it brings the contents back. This **recall**
@@ -41,10 +41,18 @@ three groups:
 
 | Storage | Evidence used | Tested on a real system |
 |---|---|---|
-| Lustre HSM | Released flag in the `lustre.lov` attribute, and space used | No. Field positions were checked against the Lustre header |
+| Lustre HSM | Released flag in the `lustre.lov` attribute, and space used | **Yes, in a virtual machine**: Lustre 2.17.90 with its POSIX copytool, not a tape library |
 | GPFS/Spectrum Scale with HSM | Space used. A migrated file can keep a stub on disk | No |
 | NFS | Space used, as reported by the server | No |
 | Other systems | Space used | No |
+
+On that Lustre system, a released 10 MB file used one block. Scanning and running
+`duplicates` left it released, with and without `--include-partial`, for plain, striped
+and progressive layouts, as an ordinary user. Reading it with `cat` did recall it, so
+the test could notice a recall. [Details](validation.md#results).
+
+`summary` shows files that hold at least 64 KiB of data but use one block or none, under
+"On disk?". It is a quick way to see whether your data has been moved to tape.
 
 **These cases cannot be detected:**
 
@@ -56,7 +64,7 @@ three groups:
 
 If you do not know how your storage behaves, do not run `duplicates` on data that may
 be archived. Ask your administrators, or test it first on one file that you know is
-offline, with the steps in the [HPC validation checklist](hpc-validation.md).
+offline, with the steps in the [HPC validation checklist](validation.md).
 
 ## Checking a file yourself
 

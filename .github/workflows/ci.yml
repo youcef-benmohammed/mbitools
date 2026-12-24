@@ -71,3 +71,4 @@ jobs:
           mbi-storage duplicates s.sqlite --min-size 1K
           mbi-storage report s.sqlite -o report.html
           grep -q "Data to review" report.html
+          python "$GITHUB_WORKSPACE/packages/storage/validation/validate.py" basic validation

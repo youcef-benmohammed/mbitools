@@ -37,4 +37,4 @@ A source must follow this contract:
 - A future source, such as `lfs find` or GPFS policy output, can follow it. If it cannot supply a field, the snapshot format must change.
 - The generic scanner may be slower than a specific tool.
 - Support is claimed only for filesystems that have been tested. The list is in
-  [`docs/filesystems.md`](../filesystems.md).
+  [`docs/filesystems.md`](../storage/filesystems.md).

@@ -309,3 +309,12 @@ def test_record_types_match_the_schema(tree: Path) -> None:
         for record in (*batch.directories, *batch.files):
             assert isinstance(record, DirectoryRecord | FileRecord)
             assert record.allocated >= 0
+
+
+def test_help_shows_a_find_command_that_works(tree: Path, tmp_path: Path) -> None:
+    lines = run("import", "--help").stdout.decode().split("\n")
+    (command,) = [line for line in lines if line.startswith("  find ")]
+    command = command.replace("/data/project", str(tree))
+    subprocess.run(["bash", "-c", command], cwd=tmp_path, check=True)
+    result = run("import", str(tmp_path / "project.list"), "-o", str(tmp_path / "s"))
+    assert result.returncode == 0

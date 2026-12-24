@@ -5,11 +5,19 @@ filesystem. That is a design goal, not proof that every filesystem works.
 
 ## What has been tested
 
-| Filesystem | Status |
-|---|---|
-| ext4 | Automated tests |
-| tmpfs, overlay, bind mounts | Checked manually |
-| Lustre, GPFS/Spectrum Scale, NFS, others | **Not tested yet**; see the [validation checklist](hpc-validation.md) |
+| Filesystem | Version | Correct results | Offline files |
+|---|---|---|---|
+| ext4, XFS, tmpfs | Linux 6.18 | Tested | Not applicable |
+| btrfs, with and without compression | Linux 6.18 | Tested | Not applicable |
+| overlay, FUSE (bindfs) | Linux 6.18 | Tested | Not applicable |
+| NFS 3 and 4.2 | Linux 6.8, client and server on one computer | Tested | **Not tested** |
+| Lustre | 2.17.90, client and servers in one virtual machine | Tested | Tested with HSM, without tape |
+| **GPFS/Spectrum Scale** | | **Not tested** | **Not tested** |
+| Others | | Not tested | Not tested |
+
+"Tested" means that every check of the [validation](validation.md) passed on a real
+filesystem of that type. **None was a production cluster**, where versions, load and
+settings differ. Run the same checks on yours.
 
 ## What is detected
 
@@ -19,14 +27,14 @@ filesystem. That is a design goal, not proof that every filesystem works.
 | Nested filesystems | Device numbers and mount table | Device numbers only |
 | Reading a directory without updating its access time | Tried on directories you own | Opened normally |
 | Allocated space | Whether any file reports some | Warning, and ranking by apparent size |
-| Offline files, only for `duplicates` | Space used, and the Lustre layout | [Not read when in doubt](offline-files.md), but some systems hide it |
+| Offline files, for `duplicates` and `summary` | Space used, and the Lustre layout | [Not read when in doubt](hsm-safety.md), but some systems hide it |
 
 If scanning is too slow or not allowed, `mbi-storage import` can read a list made by
 GNU find instead.
 
 The Lustre layout is the only information specific to one filesystem. There are
 **no filesystem-specific optimizations**. See
-[decision 0005](adr/0005-filesystem-portability.md) for how they can be added.
+[decision 0005](../adr/0005-filesystem-portability.md) for how they can be added.
 
 ## How to read the numbers
 
@@ -51,7 +59,4 @@ them with `--exclude`, for example `--exclude '.snapshot*'`.
 ## Known limits
 
 - Paths longer than the Linux limit of 4,096 bytes are reported as errors.
-- Python's global interpreter lock limits the benefit of threads. On a fast
-  local disk, one thread was 7 times faster than the default of four (610,000 entries:
-  5 s and 40 s). With a simulated delay, more threads were faster. The best default
-  for real shared storage has not been measured.
+- Threads help only when the storage answers slowly. [Measurements](performance.md#threads).
