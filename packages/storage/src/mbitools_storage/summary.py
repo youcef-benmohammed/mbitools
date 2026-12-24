@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 
 from mbitools_storage.records import ROOT_ID
-from mbitools_storage.snapshot import read_metadata
+from mbitools_storage.snapshot import check_structure, read_metadata
 
 
 @dataclass(slots=True)
@@ -62,6 +62,7 @@ class Summary:
 
 def summarize(db: sqlite3.Connection, top: int = 20) -> Summary:
     """Summarize a snapshot, listing at most ``top`` paths per section."""
+    check_structure(db)
     paths = _Paths(db)
     links = _hard_links(db, paths)
     allocation_reported = _allocation_reported(db)
