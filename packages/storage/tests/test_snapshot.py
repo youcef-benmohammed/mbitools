@@ -180,7 +180,7 @@ def test_other_files_are_rejected(tmp_path: Path) -> None:
     with pytest.raises(SnapshotError, match="not an MBITools"):
         open_snapshot(other)
 
-    with pytest.raises(SnapshotError, match="no such file"):
+    with pytest.raises(SnapshotError, match="does not exist"):
         open_snapshot(tmp_path / "missing")
 
 

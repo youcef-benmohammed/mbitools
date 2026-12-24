@@ -34,7 +34,10 @@ def printable(path: bytes) -> str:
 
 def clean(value: object) -> str:
     """Escape a value from a snapshot, which may come from someone else."""
-    return printable(str(value).encode("utf-8", "surrogatepass"))
+    try:
+        return printable(str(value).encode("utf-8", "surrogateescape"))
+    except UnicodeEncodeError:
+        return printable(str(value).encode("utf-8", "backslashreplace"))
 
 
 def human_size(size: int) -> str:
@@ -74,7 +77,13 @@ def date_text(time_ns: int | None) -> str | None:
 
 def _json(kind: str, metadata: dict[str, object], content: dict[str, object]) -> str:
     header = {"format": f"mbitools-storage-{kind}", "format_version": 1}
-    return json.dumps({**header, "scan": metadata, **content}, indent=2)
+    return json.dumps({**header, "scan": _json_scan(metadata), **content}, indent=2)
+
+
+def _json_scan(metadata: dict[str, object]) -> dict[str, object]:
+    path = _json_path(str(metadata["root"]).encode("utf-8", "surrogateescape"))
+    root = {key.replace("path", "root"): value for key, value in path.items()}
+    return {**metadata, **root}
 
 
 def summary_json(summary: Summary) -> str:
@@ -85,6 +94,7 @@ def summary_json(summary: Summary) -> str:
             "directories": summary.directory_count,
             **_json_usage(summary.total),
         },
+        "maybe_offline": _json_usage(summary.maybe_offline),
         "omission_counts": summary.omission_counts,
         "omissions": [
             {**_json_path(o.path), "reason": o.reason, "detail": o.detail}
@@ -162,6 +172,7 @@ def summary_tsv(summary: Summary) -> str:
     none = (None, None, None)
     rows: list[tuple[object, ...]] = [
         ("total", None, *_numbers(summary.total), None),
+        ("maybe_offline", None, *_numbers(summary.maybe_offline), None),
         *(
             ("project", printable(p.path), *_numbers(p.usage), date_text(p.newest_ns))
             for p in summary.projects
@@ -245,7 +256,20 @@ def _header(metadata: dict[str, object]) -> Iterator[str]:
     yield f"Root:         {clean(metadata.get('root'))}"
     yield f"Filesystem:   {clean(metadata.get('filesystem_type') or 'unknown')}"
     started, finished = metadata.get("started_at"), metadata.get("finished_at")
-    yield f"Scanned:      {clean(started)} to {clean(finished)}"
+    if metadata.get("source") == "list":
+        yield f"Listed:       {clean(started)}"
+    else:
+        yield f"Scanned:      {clean(started)} to {clean(finished)}"
+
+
+def offline_text(summary: Summary) -> str:
+    """Describe files whose contents may not be on disk."""
+    usage = summary.maybe_offline
+    size = human_size(usage.apparent_bytes)
+    return (
+        f"On disk?      {usage.files:,} files ({size} apparent) use no space here. "
+        "They may be on tape or fully sparse"
+    )
 
 
 def _summary_lines(summary: Summary) -> Iterator[str]:
@@ -256,6 +280,8 @@ def _summary_lines(summary: Summary) -> Iterator[str]:
     )
     yield f"Allocated:    {human_size(total.allocated_bytes)}"
     yield f"Apparent:     {human_size(total.apparent_bytes)}"
+    if summary.maybe_offline.files:
+        yield offline_text(summary)
     yield (
         f"Not included: {counts['error']:,} errors, "
         f"{counts['boundary']:,} other filesystems or mounts, "
@@ -447,7 +473,7 @@ def compare_json(result: Comparison) -> str:
         return None if value is None else _json_usage(value)
 
     content: dict[str, object] = {
-        "after": result.after,
+        "after": _json_scan(result.after),
         "warnings": result.warnings,
         "depth": result.depth,
         "total": {

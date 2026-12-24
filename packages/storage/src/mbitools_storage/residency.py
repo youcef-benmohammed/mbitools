@@ -13,7 +13,7 @@ from typing import Literal
 
 Residency = Literal["on-disk", "partial", "offline"]
 
-_BLOCK = 512
+BLOCK = 512
 _LUSTRE_LAYOUT = "lustre.lov"
 # From lustre_user.h. Layouts use the byte order of the host.
 _RELEASED = 0x80000000
@@ -32,7 +32,7 @@ def by_space(size: int, allocated: int) -> Residency:
     """
     if allocated >= size:
         return "on-disk"
-    return "offline" if allocated <= _BLOCK else "partial"
+    return "offline" if allocated <= BLOCK else "partial"
 
 
 def lustre_released(layout: bytes) -> bool | None:
@@ -59,7 +59,7 @@ def lustre_released(layout: bytes) -> bool | None:
 
 def residency(target: bytes | int, info: os.stat_result) -> Residency:
     """Judge a file, given by path or descriptor, without reading its contents."""
-    space = by_space(info.st_size, info.st_blocks * _BLOCK)
+    space = by_space(info.st_size, info.st_blocks * BLOCK)
     try:
         if isinstance(target, int):
             layout = os.getxattr(target, _LUSTRE_LAYOUT)

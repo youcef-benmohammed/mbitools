@@ -2,7 +2,9 @@
 
 from dataclasses import dataclass
 
-from mbitools_storage.view import Usage, View
+from mbitools_storage.records import ROOT_ID
+from mbitools_storage.snapshot import read_metadata
+from mbitools_storage.view import Paths, Usage, View
 
 
 @dataclass(frozen=True, slots=True)
@@ -68,16 +70,22 @@ def _usage(view: View, depth: int) -> dict[bytes, Usage]:
             continue
         parent = levels.get(directories.parents[position])
         if parent is not None and parent[0] < depth:
-            path = parent[1] + b"/" + name if parent[1] else name
+            shown = view.paths.display(name)
+            path = parent[1] + b"/" + shown if parent[1] else shown
             levels[position] = parent[0] + 1, path
             result[path] = directories.usage(position)
     return result
 
 
+def _root(view: View) -> bytes:
+    return Paths(view.db).directory(ROOT_ID)
+
+
 def _warnings(before: View, after: View) -> list[str]:
     warnings = []
-    old, new = before.metadata, after.metadata
-    if old.get("root") != new.get("root"):
+    # Not View.metadata, which leaves out some values when it is anonymous.
+    old, new = read_metadata(before.db), read_metadata(after.db)
+    if _root(before) != _root(after):
         warnings.append("The snapshots have different roots.")
     if old.get("exclude") != new.get("exclude"):
         warnings.append("The scans used different exclusions.")

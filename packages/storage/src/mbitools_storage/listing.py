@@ -82,6 +82,11 @@ class Listing:
         mtime_ns = seconds * 10**9 + sign * nanoseconds
         size, blocks = int(match[2]), int(match[3])
         uid, gid, device, inode, nlink = (int(match[i]) for i in range(6, 11))
+        if (
+            max(size, blocks * 512, uid, gid, nlink) >= 2**63
+            or max(device, inode) >= 2**64
+        ):
+            raise ValueError("a number is too large")
         if uid not in self.owners and user != match[6]:  # find falls back to the ID.
             self.owners[uid] = user.decode("utf-8", "replace")
 

@@ -22,6 +22,7 @@ def summary() -> Summary:
     return Summary(
         metadata={"root": "/data\x1b[2J", "filesystem_type": "nfs\x1b4"},
         total=usage,
+        maybe_offline=Usage(1, 10**6, 0),
         directory_count=1,
         allocation_reported=False,
         omission_counts={"error": 5, "boundary": 0, "excluded": 0},
