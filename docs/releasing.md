@@ -6,10 +6,14 @@ Only the owner publishes, and a published version cannot be replaced.
 
 - [ ] The owner confirms that they have the right to publish the code under the MIT
       license, for example with their employer
-- [ ] The [offline file checks](storage/validation.md#offline-files) pass on a real
-      system with HSM
+- [ ] The [offline file checks](storage/validation.md#offline-files) pass on a system
+      with HSM
 - [ ] Every check on `main` passes
 - [ ] `packages/storage/CHANGELOG.md` has a section with the version
+
+For 0.1.0, the owner accepted the checks on Lustre in a virtual machine, without tape
+or a production cluster. This limit is stated in the
+[known limitations](storage/limitations.md) and the changelog.
 
 ## Once, before the first release
 
