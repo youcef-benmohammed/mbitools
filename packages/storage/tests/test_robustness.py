@@ -232,6 +232,9 @@ def test_summary_counts_files_that_may_be_offline(
         with (root / name).open("wb") as file:
             file.truncate(size)
     (root / "link").hardlink_to(root / "tape")
+    with (root / "linked small").open("wb") as file:
+        file.truncate(1000)
+    (root / "again").hardlink_to(root / "linked small")
     snapshot = str(tmp_path / "s")
     assert main(["scan", str(root), "-o", snapshot]) == 0
     capsys.readouterr()
@@ -318,3 +321,7 @@ def test_help_shows_a_find_command_that_works(tree: Path, tmp_path: Path) -> Non
     subprocess.run(["bash", "-c", command], cwd=tmp_path, check=True)
     result = run("import", str(tmp_path / "project.list"), "-o", str(tmp_path / "s"))
     assert result.returncode == 0
+
+
+def test_errors_without_a_path_are_readable() -> None:
+    assert cli._describe(OSError(5, "Input/output error", 7)) == "Input/output error"

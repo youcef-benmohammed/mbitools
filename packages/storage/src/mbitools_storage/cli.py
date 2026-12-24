@@ -120,7 +120,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
 def _describe(error: Exception) -> str:
     if isinstance(error, OSError) and error.strerror:
-        if error.filename is None:
+        if not isinstance(error.filename, str | bytes):
             return error.strerror
         return f"{error.strerror}: {printable(os.fsencode(error.filename))}"
     return str(error)
