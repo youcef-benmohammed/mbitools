@@ -102,9 +102,8 @@ mbi-storage import project.list -o project.sqlite
 - Only `duplicates` reads file contents. It skips files that use no space, such as
   files moved to tape, because reading them would bring them back.
 - Reading directories or files that you do not own can update their access time.
-- Snapshots and reports contain paths and user names, which can be sensitive. Only you can read
-  these files
-  by default. Anything you share from them can reveal names.
+- Snapshots and reports contain paths and user names, which can be sensitive. Only
+  you can read these files by default. Anything you share from them can reveal names.
 
 ## License
 
