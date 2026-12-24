@@ -13,15 +13,15 @@ HOSTILE = b"/data/\x1b[31m\ttab\nline\\\xff\xe2\x80\xae"
 def summary() -> Summary:
     usage = Usage(1, 10, 512)
     return Summary(
-        metadata={"root": "/data", "filesystem_type": "nfs4"},
+        metadata={"root": "/data\x1b[2J", "filesystem_type": "nfs\x1b4"},
         total=usage,
         directory_count=1,
         allocation_reported=False,
         omission_counts={"error": 5, "boundary": 0, "excluded": 0},
-        omissions=[OmittedPath(HOSTILE, "error", "EACCES")],
+        omissions=[OmittedPath(HOSTILE, "error", "\x1b\t")],
         directories=[PathUsage(b"/data", usage)],
         files=[PathUsage(HOSTILE, usage)],
-        owners=[OwnerUsage(1000, None, usage)],
+        owners=[OwnerUsage(1000, "eve\x1b[2J\t", usage)],
     )
 
 

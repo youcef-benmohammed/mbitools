@@ -8,7 +8,7 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from pathlib import Path
 from urllib.parse import quote_from_bytes
 
-from mbitools_storage.records import Batch, FileRecord
+from mbitools_storage.records import ROOT_ID, Batch, FileRecord
 
 SCHEMA_VERSION = 1
 _ROWS_PER_INSERT = 500
@@ -200,3 +200,22 @@ def open_snapshot(path: Path) -> sqlite3.Connection:
 def read_metadata(db: sqlite3.Connection) -> dict[str, object]:
     """Return the scan description."""
     return {k: json.loads(v) for k, v in db.execute("SELECT key, value FROM metadata")}
+
+
+def check_structure(db: sqlite3.Connection) -> None:
+    """Reject a damaged or crafted directory tree before it is analysed."""
+    invalid = """
+        SELECT EXISTS (
+            SELECT 1 FROM directories AS child
+            LEFT JOIN directories AS parent ON parent.id = child.parent_id
+            WHERE child.id <> :root AND (parent.id IS NULL OR parent.id >= child.id)
+        ) OR EXISTS (
+            SELECT directory_id FROM files
+            UNION SELECT directory_id FROM omissions
+            EXCEPT SELECT id FROM directories
+        ) OR NOT EXISTS (
+            SELECT 1 FROM directories WHERE id = :root AND parent_id IS NULL
+        )
+    """
+    if db.execute(invalid, {"root": ROOT_ID}).fetchone()[0]:
+        raise SnapshotError("the snapshot is damaged: its directory tree is invalid")

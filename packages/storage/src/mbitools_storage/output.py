@@ -29,6 +29,11 @@ def printable(path: bytes) -> str:
     return "".join(characters)
 
 
+def _clean(value: object) -> str:
+    """Escape a value from a snapshot, which may come from someone else."""
+    return printable(str(value).encode("utf-8", "surrogatepass"))
+
+
 def human_size(size: int) -> str:
     """Format bytes with binary units."""
     if size < 1024:
@@ -99,8 +104,11 @@ def to_tsv(summary: Summary) -> str:
         ("total", "", summary.total, ""),
         *(("directory", printable(d.path), d.usage, "") for d in summary.directories),
         *(("file", printable(f.path), f.usage, "") for f in summary.files),
-        *(("owner", str(o.uid), o.usage, o.name or "") for o in summary.owners),
-        *((o.reason, printable(o.path), None, o.detail) for o in summary.omissions),
+        *(("owner", str(o.uid), o.usage, _clean(o.name or "")) for o in summary.owners),
+        *(
+            (o.reason, printable(o.path), None, _clean(o.detail))
+            for o in summary.omissions
+        ),
     ]
     lines = ["section\titem\tfiles\tapparent_bytes\tallocated_bytes\tdetail"]
     for section, item, usage, detail in rows:
@@ -121,9 +129,10 @@ def to_text(summary: Summary) -> str:
 def _text_lines(summary: Summary) -> Iterator[str]:
     scan, total = summary.metadata, summary.total
     counts = summary.omission_counts
-    yield f"Root:         {scan.get('root')}"
-    yield f"Filesystem:   {scan.get('filesystem_type') or 'unknown'}"
-    yield f"Scanned:      {scan.get('started_at')} to {scan.get('finished_at')}"
+    yield f"Root:         {_clean(scan.get('root'))}"
+    yield f"Filesystem:   {_clean(scan.get('filesystem_type') or 'unknown')}"
+    started, finished = scan.get("started_at"), scan.get("finished_at")
+    yield f"Scanned:      {_clean(started)} to {_clean(finished)}"
     yield (
         f"Entries:      {total.files:,} files, {summary.directory_count:,} directories"
     )
@@ -153,12 +162,12 @@ def _text_lines(summary: Summary) -> Iterator[str]:
     if summary.owners:
         yield from ("", "Owners", f"{'Allocated':>12} {'Apparent':>12}  Owner")
         for owner in summary.owners:
-            yield f"{_sizes(owner.usage)}  {owner.name or 'unknown'} ({owner.uid})"
+            yield f"{_sizes(owner.usage)}  {_clean(owner.name or 'unknown')} ({owner.uid})"
     if summary.omissions:
         yield from ("", "Not included")
         for omission in summary.omissions:
             path = printable(omission.path)
-            yield f"  {omission.reason} ({omission.detail}): {path}"
+            yield f"  {omission.reason} ({_clean(omission.detail)}): {path}"
         hidden = sum(counts.values()) - len(summary.omissions)
         if hidden:
             yield f"  ... and {hidden:,} more"
