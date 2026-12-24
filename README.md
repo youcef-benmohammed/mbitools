@@ -3,8 +3,8 @@
 **My Bioinformatics Tools**: independent, interoperable tools for practical
 problems in bioinformatics and scientific computing.
 
-> **Status: foundations only.** No analysis feature exists yet and nothing has
-> been released.
+> **Status: early development.** Storage can scan and summarize a directory tree.
+> Nothing has been released.
 
 ## Applications
 
@@ -25,6 +25,7 @@ Other applications will be considered only after Storage is used in practice.
 ## Documentation
 
 - [Contributing](CONTRIBUTING.md)
+- [Filesystem support](docs/filesystems.md)
 - [Architecture decisions](docs/adr/README.md)
 - [Security policy](SECURITY.md)
 
