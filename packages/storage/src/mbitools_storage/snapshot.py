@@ -58,7 +58,7 @@ def _uri(path: Path, parameters: str) -> str:
     return f"file:{quote_from_bytes(os.fsencode(path.absolute()))}?{parameters}"
 
 
-def _signed(value: int) -> int:
+def to_signed(value: int) -> int:
     """Map an unsigned 64-bit identifier to the signed range of SQLite."""
     return value - 2**64 if value >= 2**63 else value
 
@@ -74,8 +74,8 @@ def _file_row(record: FileRecord) -> tuple[object, ...]:
         _timestamp(record.mtime_ns),
         record.uid,
         record.gid,
-        _signed(record.device),
-        _signed(record.inode),
+        to_signed(record.device),
+        to_signed(record.inode),
         record.nlink,
     )
 
@@ -128,7 +128,9 @@ class SnapshotWriter:
                 [value for values in chunk for value in values],
             )
 
-    def complete(self, metadata: Mapping[str, object]) -> None:
+    def complete(
+        self, metadata: Mapping[str, object], owner_name: Callable[[int], str | None]
+    ) -> None:
         """Store the scan description and mark the snapshot as usable."""
         # Resolve names now: the summary may be read on another machine.
         uids = self._db.execute(
@@ -136,7 +138,7 @@ class SnapshotWriter:
         )
         self._db.executemany(
             "INSERT INTO owners VALUES (?, ?)",
-            [(uid, _user_name(uid)) for (uid,) in uids.fetchall()],
+            [(uid, owner_name(uid)) for (uid,) in uids.fetchall()],
         )
         self._db.executemany(
             "INSERT INTO metadata VALUES (?, ?)",
@@ -149,7 +151,8 @@ class SnapshotWriter:
         self._db.close()
 
 
-def _user_name(uid: int) -> str | None:
+def user_name(uid: int) -> str | None:
+    """Return the name of a user of this machine."""
     try:
         return pwd.getpwuid(uid).pw_name
     except (KeyError, OverflowError):
@@ -160,13 +163,14 @@ def write_snapshot(
     path: Path,
     source: Iterable[Batch],
     describe: Callable[[], Mapping[str, object]],
+    owner_name: Callable[[int], str | None] = user_name,
 ) -> None:
     """Write every batch to a new snapshot, then call ``describe`` for its metadata."""
     writer = SnapshotWriter(path)
     try:
         for batch in source:
             writer.add(batch)
-        writer.complete(describe())
+        writer.complete(describe(), owner_name)
     finally:
         writer.close()
 

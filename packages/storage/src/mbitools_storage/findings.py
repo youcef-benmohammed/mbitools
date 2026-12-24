@@ -360,11 +360,11 @@ def _directory_rules(view: View, collector: _Collector) -> dict[int, int]:
     raw = _raw_files(view, claimed)
     for position, rule_id in found.items():
         usage = directories.usage(position)
-        parts = [f"{usage.files:,} files"]
+        parts = [f"{usage.files:,} file{'' if usage.files == 1 else 's'}"]
         if position in tasks:
             parts.append(f"{tasks[position]:,} task directories")
         if position in raw:
-            parts.append(f"CONTAINS {raw[position]:,} RAW DATA FILES")
+            parts.append(f"CONTAINS RAW DATA: {raw[position]:,}")
         id = directories.ids[position]
         collector.add(
             rule_id, usage, partial(view.paths.directory, id), ", ".join(parts)

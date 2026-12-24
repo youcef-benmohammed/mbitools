@@ -16,33 +16,42 @@ python -m pip install ./packages/storage
 
 ## Use
 
-Record the metadata of a directory tree in a snapshot, outside that directory:
+**1. Scan.** Record the metadata of a directory tree in a snapshot, outside that
+directory. File contents are not read:
 
 ```bash
 mbi-storage scan /data/project -o project.sqlite
 ```
 
-Then read the snapshot as often as you like, without touching the storage again:
+**2. Analyse.** These commands read only the snapshot, so they are quick and do not
+load the storage:
+
+| Command | Shows |
+|---|---|
+| `mbi-storage summary project.sqlite` | Totals, projects, file types, ages, owners, largest items |
+| `mbi-storage findings project.sqlite` | Temporary, intermediate, redundant and inactive data to review |
+| `mbi-storage report project.sqlite -o report.html` | Both of the above as one HTML page |
+| `mbi-storage compare old.sqlite new.sqlite` | What grew or shrank between two scans |
+
+**3. Confirm duplicates**, if you need to. This is the only command that reads file
+contents, so use `--max-read-rate` on shared storage:
 
 ```bash
-mbi-storage summary project.sqlite
-```
-
-See what may be worth reviewing, such as temporary files, pipeline work directories,
-possible duplicates and inactive data:
-
-```bash
-mbi-storage findings project.sqlite
+mbi-storage duplicates project.sqlite --min-size 100M --max-read-rate 100M
 ```
 
 Findings are suggestions, never proof that data is safe to delete.
 [How findings are made](https://github.com/youcef-benmohammed/mbitools/blob/main/docs/findings.md)
 explains each rule and its limits.
 
-Add `--anonymous` to replace path and user names with codes before sharing results.
-Add `--format json` or `--format tsv` for other programs, and `--top N` to change
-the number of paths listed. In text and TSV, unusual characters in file names are
-escaped. In JSON, names that are not valid UTF-8 also have a `path_base64` field.
+Useful options:
+
+- `--format json` or `--format tsv` gives output for other programs. In text and TSV,
+  unusual characters in names are escaped. In JSON, names that are not valid UTF-8
+  also have a `path_base64` field.
+- `--top N` changes how many paths are listed.
+- `--anonymous` replaces path and user names with codes, for sharing. File types,
+  sizes, dates and the directory structure stay visible. Checksums are left out.
 
 ## On shared storage
 
@@ -64,6 +73,17 @@ sbatch --cpus-per-task=2 --mem=2G --wrap \
 
 Storage itself does not depend on Slurm.
 
+If your administrators can list the files for you, no scan is needed. Create the list
+with GNU find, using an absolute path:
+
+```bash
+find /data/project -xdev -printf '%y %s %b %T@ %U %G %D %i %n %u %p\0' > project.list
+```
+
+```bash
+mbi-storage import project.list -o project.sqlite
+```
+
 ## Exit status
 
 | Status | Meaning |
@@ -71,17 +91,19 @@ Storage itself does not depend on Slurm.
 | 0 | Success |
 | 1 | Failure |
 | 2 | Invalid command |
-| 3 | The scan finished, but some items could not be read |
+| 3 | `scan` or `duplicates` finished, but some items could not be read |
 | 130 | Interrupted |
 
 ## Safety
 
 - Storage never deletes, moves or modifies the data it analyses, and it will not
   offer an option to do so.
-- It never reads file contents, follows symlinks or enters other filesystems.
-- Listing a directory you do not own can update its access time.
-- Snapshots contain paths and user names, which can be sensitive. Only you can read
-  the file by default, but `summary` prints them.
+- It never follows symlinks or enters other filesystems.
+- Only `duplicates` reads file contents. It skips files that use no space, such as
+  files moved to tape, because reading them would bring them back.
+- Reading directories or files that you do not own can update their access time.
+- Snapshots and reports contain paths and user names, which can be sensitive. Only you can read
+  these files by default. Anything you share from them can reveal names.
 
 ## License
 

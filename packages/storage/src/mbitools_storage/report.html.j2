@@ -1,0 +1,117 @@
+{%- macro bar_cells(usage) -%}
+<td class="n">{{ usage.allocated_bytes|size }}</td>
+<td class="n">{{ usage.apparent_bytes|size }}</td>
+<td class="b" title="{{ rank(usage)|size }}, {{ share(usage) }} of the total">{% if rank(usage) %}<i style="width:{{ width(usage) }}%"></i>{% endif %}</td>
+{%- endmacro -%}
+{%- macro table(title, column, rows, note="") -%}
+{% if rows %}
+<section>
+<h2>{{ title }}</h2>
+{% if note %}<p class="s">{{ note }}</p>{% endif %}
+<div class="scroll"><table>
+<thead><tr><th>{{ column }}</th><th class="n">Files</th><th class="n">Allocated</th><th class="n">Apparent</th><th class="b">Share of total</th></tr></thead>
+<tbody>
+{% for label, usage in rows %}
+<tr><td class="p">{{ label }}</td><td class="n">{{ "{:,}".format(usage.files) }}</td>{{ bar_cells(usage) }}</tr>
+{% endfor %}
+</tbody>
+</table></div>
+</section>
+{% endif %}
+{%- endmacro -%}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Storage report: {{ root }}</title>
+<style>
+:root { --page:#f9f9f9; --surface:#fff; --ink:#191919; --ink2:#666; --line:#e7e7e7; --bar:#257de0; --warn:#fbb315; }
+@media (prefers-color-scheme: dark) {
+  :root { --page:#0b0b0b; --surface:#191919; --ink:#efefef; --ink2:#9c9c9c; --line:#303030; --bar:#338ced; }
+}
+* { box-sizing:border-box; }
+body { margin:0; padding:24px 16px; background:var(--page); color:var(--ink); font:15px/1.5 system-ui,sans-serif; }
+main { max-width:1100px; margin:auto; }
+h1 { font-size:24px; margin:0 0 4px; overflow-wrap:anywhere; }
+h2 { font-size:18px; margin:0 0 8px; }
+h3 { font-size:15px; margin:20px 0 4px; }
+section, .note { background:var(--surface); border:1px solid var(--line); border-radius:8px; padding:16px; margin:16px 0; }
+.note { border-left:4px solid var(--warn); }
+.s { color:var(--ink2); margin:0 0 8px; }
+dl { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:16px; margin:0; }
+dt { color:var(--ink2); }
+dd { margin:0; font-size:22px; }
+.scroll { overflow-x:auto; }
+table { width:100%; border-collapse:collapse; }
+th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+th { color:var(--ink2); font-weight:500; white-space:nowrap; }
+.n { text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.p { overflow-wrap:anywhere; min-width:220px; }
+.b { width:140px; min-width:110px; vertical-align:middle; }
+.b i { display:block; height:12px; min-width:1px; background:var(--bar); border-radius:0 4px 4px 0; }
+@media print { body { background:none; padding:0; } section { break-inside:auto; } .b i { print-color-adjust:exact; } }
+</style>
+</head>
+<body><main>
+<header>
+<h1>{{ root }}</h1>
+<p class="s">Storage report. Filesystem: {{ filesystem }}. Data from {{ started }}. Paths below are relative to this directory.</p>
+</header>
+{% for warning in warnings %}
+<p class="note"><strong>Warning:</strong> {{ warning }}</p>
+{% endfor %}
+<section>
+<dl>
+<div><dt>Allocated</dt><dd>{{ summary.total.allocated_bytes|size }}</dd></div>
+<div><dt>Apparent size</dt><dd>{{ summary.total.apparent_bytes|size }}</dd></div>
+<div><dt>Files</dt><dd>{{ "{:,}".format(summary.total.files) }}</dd></div>
+<div><dt>Directories</dt><dd>{{ "{:,}".format(summary.directory_count) }}</dd></div>
+</dl>
+</section>
+{{ table("Directories below the root", "Directory [newest file]", projects, shown(projects|length, summary.project_count)) }}
+{{ table("File types", "Type", types) }}
+{{ table("Last modification", "Age when scanned", ages) }}
+{{ table("Owners", "Owner", owners) }}
+{{ table("Largest directories", "Directory, including its contents", directories) }}
+{{ table("Largest files", "File", files) }}
+<section>
+<h2>Data to review</h2>
+<p class="s">{{ notice }} Items smaller than {{ findings.min_size|size }} are left out.</p>
+{% for group in findings.rules %}
+<h3>{{ categories[group.rule.category] }}: {{ group.rule.title }}</h3>
+<p class="s">{{ "{:,}".format(group.count) }} found, {{ rank(group.usage)|size }}, {{ group.rule.confidence }} confidence. {{ group.rule.reason }}<br><strong>Check first:</strong> {{ group.rule.check }}</p>
+<div class="scroll"><table>
+<thead><tr><th>Path</th><th>Evidence</th><th class="n">Allocated</th><th class="n">Apparent</th><th class="b">Share of total</th></tr></thead>
+<tbody>
+{% for finding in group.examples %}
+<tr><td class="p">{{ finding.path|relative }}</td><td>{{ finding.evidence }}</td>{{ bar_cells(finding.usage) }}</tr>
+{% endfor %}
+</tbody>
+</table></div>
+{% if group.count > group.examples|length %}<p class="s">{{ shown(group.examples|length, group.count) }}</p>{% endif %}
+{% else %}
+<p>Nothing to review was found.</p>
+{% endfor %}
+</section>
+{% if summary.omissions %}
+<section>
+<h2>Not included</h2>
+<p class="s">{{ shown(summary.omissions|length, summary.omission_counts.values()|sum) }}</p>
+<div class="scroll"><table>
+<thead><tr><th>Path</th><th>Reason</th><th>Detail</th></tr></thead>
+<tbody>
+{% for item in summary.omissions %}
+<tr><td class="p">{{ item.path|relative }}</td><td>{{ item.reason|clean }}</td><td>{{ item.detail|clean }}</td></tr>
+{% endfor %}
+</tbody>
+</table></div>
+</section>
+{% endif %}
+<footer class="s">
+<p>Allocated is the space reported by the filesystem; apparent is the length of the files. Files with several hard links are counted once. Made with MBITools Storage {{ version }} from a scan made with version {{ scan_version }}.</p>
+</footer>
+</main></body>
+</html>

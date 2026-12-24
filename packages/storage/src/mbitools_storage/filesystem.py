@@ -1,5 +1,6 @@
 """Generic filesystem facts, detected without assuming a filesystem type."""
 
+import errno
 import os
 import re
 from dataclasses import dataclass
@@ -76,3 +77,16 @@ def detect(root: bytes) -> Filesystem:
     except OSError:
         data = b""
     return describe(root, parse_mountinfo(data))
+
+
+def open_keeping_atime(path: bytes, flags: int) -> int:
+    """Open without updating the access time, or normally if that is not possible.
+
+    Only the owner or root may ask for this, and some filesystems refuse it.
+    """
+    try:
+        return os.open(path, flags | os.O_NOATIME)
+    except OSError as error:
+        if error.errno not in (errno.EPERM, errno.EINVAL, errno.EOPNOTSUPP):
+            raise
+    return os.open(path, flags)

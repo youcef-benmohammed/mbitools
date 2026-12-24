@@ -6,19 +6,31 @@ import re
 import sqlite3
 import sys
 import time
-from collections.abc import Callable, Iterable, Iterator, Sequence
-from contextlib import closing, contextmanager
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
+from contextlib import closing, contextmanager, suppress
 from datetime import UTC, datetime
+from itertools import chain
+from os.path import samestat
 from pathlib import Path
+from typing import BinaryIO
 
 from mbitools_storage import __version__
+from mbitools_storage.compare import compare
+from mbitools_storage.duplicates import find_duplicates
 from mbitools_storage.filesystem import detect
 from mbitools_storage.findings import (
     DEFAULT_MIN_SIZE,
     DEFAULT_OLDER_THAN_DAYS,
     find,
 )
+from mbitools_storage.listing import FIND_FORMAT, Listing, ListingError
 from mbitools_storage.output import (
+    compare_json,
+    compare_text,
+    compare_tsv,
+    duplicates_json,
+    duplicates_text,
+    duplicates_tsv,
     findings_json,
     findings_text,
     findings_tsv,
@@ -27,11 +39,17 @@ from mbitools_storage.output import (
     summary_text,
     summary_tsv,
 )
-from mbitools_storage.records import Batch
+from mbitools_storage.records import ROOT_ID, Batch
+from mbitools_storage.report import to_html
 from mbitools_storage.scanner import Scanner
-from mbitools_storage.snapshot import SnapshotError, open_snapshot, write_snapshot
+from mbitools_storage.snapshot import (
+    SnapshotError,
+    open_snapshot,
+    user_name,
+    write_snapshot,
+)
 from mbitools_storage.summary import summarize
-from mbitools_storage.view import View
+from mbitools_storage.view import Paths, View
 
 EXIT_OK = 0
 EXIT_FAILURE = 1
@@ -40,11 +58,27 @@ EXIT_INTERRUPTED = 130
 
 _SUMMARY_FORMATS = {"text": summary_text, "json": summary_json, "tsv": summary_tsv}
 _FINDINGS_FORMATS = {"text": findings_text, "json": findings_json, "tsv": findings_tsv}
+_DUPLICATES_FORMATS = {
+    "text": duplicates_text,
+    "json": duplicates_json,
+    "tsv": duplicates_tsv,
+}
+_COMPARE_FORMATS = {"text": compare_text, "json": compare_json, "tsv": compare_tsv}
 _SIZE_UNITS = {"": 1, "K": 1024, "M": 1024**2, "G": 1024**3, "T": 1024**4}
 
 
 class _UserError(Exception):
     """A problem to report without a traceback."""
+
+
+_EXPECTED_ERRORS = (
+    _UserError,
+    SnapshotError,
+    ListingError,
+    OSError,
+    sqlite3.Error,
+    OverflowError,
+)
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -66,7 +100,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         # The reader, such as `head`, has finished. Avoid a second error at exit.
         os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
         return EXIT_FAILURE
-    except (_UserError, SnapshotError, OSError, sqlite3.Error, OverflowError) as error:
+    except _EXPECTED_ERRORS as error:
         _message(f"error: {error}")
         return EXIT_FAILURE
 
@@ -175,6 +209,79 @@ def _parser() -> argparse.ArgumentParser:
         allow_abbrev=False,
     )
     findings.set_defaults(run=_findings)
+
+    report = commands.add_parser(
+        "report",
+        parents=[snapshot, rules],
+        help="create an HTML report",
+        description="Create a self-contained HTML page with the summary and findings.",
+        allow_abbrev=False,
+    )
+    report.add_argument(
+        "-o", "--output", type=Path, required=True, help="HTML file to create"
+    )
+    report.set_defaults(run=_report)
+
+    duplicates = commands.add_parser(
+        "duplicates",
+        parents=[snapshot, formats],
+        help="confirm duplicate files by reading them",
+        description="Compare the contents of files that have the same size. This READS "
+        "FILES, which can take long and load shared storage. Files that use no space, "
+        "such as those moved to tape, are never read.",
+        allow_abbrev=False,
+    )
+    duplicates.add_argument(
+        "--min-size",
+        type=_size,
+        default=DEFAULT_MIN_SIZE,
+        metavar="SIZE",
+        help="ignore smaller files (default: 1M)",
+    )
+    duplicates.add_argument(
+        "--max-read-rate",
+        type=_read_rate,
+        metavar="SIZE",
+        help="limit on bytes read per second, for example 100M",
+    )
+    duplicates.set_defaults(run=_duplicates)
+
+    comparison = commands.add_parser(
+        "compare",
+        parents=[formats],
+        help="show what changed between two snapshots",
+        allow_abbrev=False,
+    )
+    comparison.add_argument("before", type=Path, help="older snapshot")
+    comparison.add_argument("after", type=Path, help="newer snapshot")
+    comparison.add_argument(
+        "--depth",
+        type=_positive,
+        default=3,
+        help="directory levels to compare (default: %(default)s)",
+    )
+    comparison.add_argument(
+        "--top",
+        type=_positive,
+        default=20,
+        metavar="N",
+        help="number of directories to list (default: %(default)s)",
+    )
+    comparison.set_defaults(run=_compare)
+
+    importer = commands.add_parser(
+        "import",
+        help="create a snapshot from a list made by GNU find",
+        description="Create a snapshot from a list, for example one made by an "
+        "administrator. Create the list with: find /absolute/path -xdev "
+        f"-printf '{FIND_FORMAT.replace('%', '%%')}'",
+        allow_abbrev=False,
+    )
+    importer.add_argument("list", help="list to read, or - for standard input")
+    importer.add_argument(
+        "-o", "--output", type=Path, required=True, help="snapshot to create"
+    )
+    importer.set_defaults(run=_import)
     return parser
 
 
@@ -195,19 +302,36 @@ def _positive(text: str) -> int:
     return value
 
 
+def _read_rate(text: str) -> int:
+    value = _size(text)
+    if value < 1024:
+        raise argparse.ArgumentTypeError("must be at least 1K")
+    return value
+
+
 def _message(text: str) -> None:
     print(f"mbi-storage: {text}", file=sys.stderr)
+
+
+def _new_file(output: Path, root: Path) -> Path:
+    """Return the full path of a file to create, which must be outside ``root``."""
+    output = output.parent.resolve(strict=True) / output.name
+    # Compare identities as well as names, to recognise bind mounts.
+    inside = output.is_relative_to(root)
+    # The root of a snapshot may be missing here, or not accessible to this user.
+    with suppress(OSError):
+        identity = root.stat()
+        inside |= any(samestat(parent.stat(), identity) for parent in output.parents)
+    if inside:
+        raise _UserError("the output must be outside the scanned directory")
+    return output
 
 
 def _scan(arguments: argparse.Namespace) -> int:
     root = arguments.root.resolve(strict=True)
     if not root.is_dir():
         raise _UserError(f"not a directory: {printable(os.fsencode(root))}")
-    output = arguments.output.parent.resolve(strict=True) / arguments.output.name
-    # Compare identities as well as names, to recognise bind mounts.
-    if any(parent.samefile(root) for parent in output.parents):
-        raise _UserError("the snapshot must be outside the scanned directory")
-
+    output = _new_file(arguments.output, root)
     root_bytes = os.fsencode(root)
     filesystem = detect(root_bytes)
     scanner = Scanner(
@@ -217,9 +341,9 @@ def _scan(arguments: argparse.Namespace) -> int:
         max_rate=arguments.max_rate,
         exclude=arguments.exclude,
     )
-    progress = _Progress(scanner)
     metadata = {
         "tool_version": __version__,
+        "source": "scan",
         "root": printable(root_bytes),
         "started_at": _now(),
         "filesystem_type": filesystem.type,
@@ -228,10 +352,47 @@ def _scan(arguments: argparse.Namespace) -> int:
         "max_rate": arguments.max_rate,
         "exclude": arguments.exclude,
     }
+    return _record(output, scanner, metadata)
+
+
+def _import(arguments: argparse.Namespace) -> int:
+    if arguments.list == "-":
+        return _import_stream(sys.stdin.buffer, _now(), arguments.output)
+    with Path(arguments.list).open("rb") as stream:
+        modified = os.fstat(stream.fileno()).st_mtime
+        started = datetime.fromtimestamp(modified, UTC).isoformat(timespec="seconds")
+        return _import_stream(stream, started, arguments.output)
+
+
+def _import_stream(stream: BinaryIO, started: str, output: Path) -> int:
+    listing = Listing(stream)
+    batches = iter(listing)
+    first = next(batches)  # The root is known from here on.
+    output = _new_file(output, Path(os.fsdecode(listing.root)))
+    metadata: dict[str, object] = {
+        "tool_version": __version__,
+        "source": "list",
+        "root": printable(listing.root),
+        "started_at": started,
+        "filesystem_type": None,
+        "exclude": [],
+    }
+    return _record(output, chain([first], batches), metadata, listing.owners.get)
+
+
+def _record(
+    output: Path,
+    source: Iterable[Batch],
+    metadata: Mapping[str, object],
+    owner_name: Callable[[int], str | None] = user_name,
+) -> int:
+    progress = _Progress(source)
     try:
-        write_snapshot(output, progress, lambda: {**metadata, "finished_at": _now()})
+        write_snapshot(
+            output, progress, lambda: {**metadata, "finished_at": _now()}, owner_name
+        )
     except FileExistsError:
-        raise _UserError("the snapshot already exists and is never replaced") from None
+        raise _UserError("the output already exists and is never replaced") from None
     except BaseException:
         if output.exists():
             _message("the snapshot is incomplete and cannot be used")
@@ -265,6 +426,54 @@ def _findings(arguments: argparse.Namespace) -> int:
             older_than_days=arguments.older_than,
         )
     print(_FINDINGS_FORMATS[arguments.format](findings))
+    return EXIT_OK
+
+
+def _report(arguments: argparse.Namespace) -> int:
+    with _view(arguments) as view:
+        root = os.fsdecode(Paths(view.db).directory(ROOT_ID))
+        output = _new_file(arguments.output, Path(root))
+        page = to_html(
+            view.paths.directory(ROOT_ID),
+            summarize(view, arguments.top),
+            find(
+                view,
+                top=arguments.top,
+                min_size=arguments.min_size,
+                older_than_days=arguments.older_than,
+            ),
+        )
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_CLOEXEC
+    try:
+        descriptor = os.open(output, flags, 0o600)
+    except FileExistsError:
+        raise _UserError("the output already exists and is never replaced") from None
+    with os.fdopen(descriptor, "w", encoding="utf-8") as file:
+        file.write(page)
+    return EXIT_OK
+
+
+def _duplicates(arguments: argparse.Namespace) -> int:
+    with _view(arguments) as view:
+        result = find_duplicates(
+            view,
+            top=arguments.top,
+            min_size=arguments.min_size,
+            max_bytes_per_second=arguments.max_read_rate,
+        )
+    print(_DUPLICATES_FORMATS[arguments.format](result))
+    return EXIT_INCOMPLETE if result.skipped_count else EXIT_OK
+
+
+def _compare(arguments: argparse.Namespace) -> int:
+    with (
+        closing(open_snapshot(arguments.before)) as before,
+        closing(open_snapshot(arguments.after)) as after,
+    ):
+        result = compare(
+            View(before), View(after), depth=arguments.depth, top=arguments.top
+        )
+    print(_COMPARE_FORMATS[arguments.format](result))
     return EXIT_OK
 
 

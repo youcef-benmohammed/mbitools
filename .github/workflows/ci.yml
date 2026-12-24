@@ -59,3 +59,13 @@ jobs:
           uv venv "$RUNNER_TEMP/clean"
           uv pip install --python "$RUNNER_TEMP/clean" dist/*.whl
           "$RUNNER_TEMP/clean/bin/mbi-storage" --version
+      - name: Use the installed package
+        working-directory: ${{ runner.temp }}
+        run: |
+          PATH="$PWD/clean/bin:$PATH"
+          mbi-storage scan "$GITHUB_WORKSPACE" -o s.sqlite
+          mbi-storage summary s.sqlite
+          mbi-storage findings s.sqlite --min-size 1K
+          mbi-storage duplicates s.sqlite --min-size 1K
+          mbi-storage report s.sqlite -o report.html
+          grep -q "Data to review" report.html
