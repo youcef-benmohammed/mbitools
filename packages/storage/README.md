@@ -61,7 +61,7 @@ job rather than on a login node.
 
 - `--max-rate N` limits metadata operations per second.
 - `--threads N` sets how many directories are read at once (default: 4). Use
-  `--threads 1` on a local disk, where it is usually faster.
+  `--threads 1` on a local disk, where it can be several times faster.
 - `--exclude PATTERN` skips files and directories by name.
 
 For example, with Slurm:

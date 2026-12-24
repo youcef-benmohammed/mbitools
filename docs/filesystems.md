@@ -49,5 +49,7 @@ them with `--exclude`, for example `--exclude '.snapshot*'`.
 ## Known limits
 
 - Paths longer than the Linux limit of 4,096 bytes are reported as errors.
-- Python's global interpreter lock limits the benefit of threads. With no storage
-  latency, one thread is fastest.
+- Python's global interpreter lock limits the benefit of threads. On a fast
+  local disk, one thread was 7 times faster than the default of four (610,000 entries:
+  5 s and 40 s). With a simulated delay, more threads were faster. The best default
+  for real shared storage has not been measured.

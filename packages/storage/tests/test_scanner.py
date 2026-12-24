@@ -277,3 +277,35 @@ def test_projects_types_and_ages(tree: Path, tmp_path: Path) -> None:
     assert ages == {"under 30 days": 7, "1 to 2 years": 1}
     for groups in (summary.types, summary.ages):
         assert sum(g.usage.files for g in groups) == summary.total.files
+
+
+def test_small_directories_share_batches(tmp_path: Path) -> None:
+    # Handing over every small directory on its own made scans several times slower.
+    for number in range(300):
+        (tmp_path / str(number)).mkdir()
+        (tmp_path / str(number) / "file").touch()
+    batches = list(Scanner(bytes(tmp_path), detect(bytes(tmp_path)), threads=1))
+    assert sum(len(batch.files) for batch in batches) == 300
+    assert len(batches) < 20
+
+
+def test_records_are_not_held_back_while_waiting(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / "slow").mkdir()
+    (tmp_path / "file").touch()
+    release = threading.Event()
+    real = os.open
+
+    def slow(path: bytes, *arguments: int) -> int:
+        if path.endswith(b"/slow"):
+            release.wait(10)
+        return real(path, *arguments)
+
+    monkeypatch.setattr(os, "open", slow)
+    monkeypatch.setattr("mbitools_storage.scanner._MAX_DELAY", 0.0)
+    batches = iter(Scanner(bytes(tmp_path), detect(bytes(tmp_path)), threads=2))
+    next(batches)  # The root itself.
+    assert [file.name for file in next(batches).files] == [b"file"]
+    release.set()
+    assert len(list(batches)) <= 1

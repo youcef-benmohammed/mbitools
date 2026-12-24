@@ -21,6 +21,7 @@ from mbitools_storage.records import (
 )
 
 _BATCH_SIZE = 2000
+_MAX_DELAY = 1.0  # Seconds before a small batch is sent anyway.
 _STAT_BLOCK = 512  # Unit of st_blocks on Linux, whatever the filesystem block size.
 _OPEN_DIRECTORY = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC
 
@@ -73,10 +74,10 @@ class _Frontier:
             self._unfinished += len(tasks)
             self._changed.notify(len(tasks))
 
-    def take(self) -> _Task | None:
-        """Return a directory, or None when no work is left."""
+    def take(self, *, wait: bool) -> _Task | None:
+        """Return a directory, or None when no work is left or ready."""
         with self._changed:
-            while not self._tasks and self._unfinished and not self._closed:
+            while wait and not self._tasks and self._unfinished and not self._closed:
                 self._changed.wait()
             if self._closed or not self._tasks:
                 return None
@@ -152,11 +153,26 @@ class Scanner:
 
     def _work(self) -> None:
         try:
-            while (task := self._frontier.take()) is not None:
-                try:
-                    self._read_directory(task)
-                finally:
-                    self._frontier.finish()
+            # Handing over a batch switches threads, which costs more than reading a
+            # small directory. So one batch covers several directories, but it is
+            # never held back while this thread waits or for long.
+            batch = Batch()
+            emitted = time.monotonic()
+            while True:
+                task = self._frontier.take(wait=not batch)
+                if task is not None:
+                    try:
+                        batch = self._read_directory(task, batch)
+                    finally:
+                        self._frontier.finish()
+                    if time.monotonic() - emitted < _MAX_DELAY:
+                        continue
+                elif not batch:
+                    break
+                if batch:
+                    self._emit(batch)
+                    batch = Batch()
+                emitted = time.monotonic()
             self._emit(None)
         except _Stopped:
             pass
@@ -189,8 +205,8 @@ class Scanner:
             return open_keeping_atime(task.path, _OPEN_DIRECTORY)
         return os.open(task.path, _OPEN_DIRECTORY)
 
-    def _read_directory(self, task: _Task) -> None:
-        batch = Batch()
+    def _read_directory(self, task: _Task, batch: Batch) -> Batch:
+        """Add the records of a directory to ``batch`` and return what is not sent."""
         children: list[_Task] = []
         try:
             self._throttle()
@@ -207,10 +223,8 @@ class Scanner:
                 os.close(descriptor)
         except OSError as error:
             batch.omissions.append(_error(task.id, None, error))
-        if batch:
-            self._emit(batch)
-        # Only now, so that a directory's record is emitted before its contents.
         self._frontier.add(children)
+        return batch
 
     def _read_entries(
         self, task: _Task, descriptor: int, batch: Batch, children: list[_Task]
