@@ -11,13 +11,15 @@ filesystem. That is a design goal, not proof that every filesystem works.
 | btrfs, with and without compression | Linux 6.18 | Tested | Not applicable |
 | overlay, FUSE (bindfs) | Linux 6.18 | Tested | Not applicable |
 | NFS 3 and 4.2 | Linux 6.8, client and server on one computer | Tested | **Not tested** |
+| NFS 4 on a Slurm cluster | Linux 6.1 client, unknown server | Tested | **Not tested** |
 | Lustre | 2.17.90, client and servers in one virtual machine | Tested | Tested with HSM, without tape |
 | **GPFS/Spectrum Scale** | | **Not tested** | **Not tested** |
 | Others | | Not tested | Not tested |
 
 "Tested" means that every check of the [validation](validation.md) passed on a real
-filesystem of that type. **None was a production cluster**, where versions, load and
-settings differ. Run the same checks on yours.
+filesystem of that type. **Only the NFS 4 line comes from a real cluster**, and from one
+directory on it. Versions, load and settings differ elsewhere: run the same checks on
+yours.
 
 ## What is detected
 
