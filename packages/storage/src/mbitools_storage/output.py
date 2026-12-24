@@ -162,7 +162,8 @@ def _text_lines(summary: Summary) -> Iterator[str]:
     if summary.owners:
         yield from ("", "Owners", f"{'Allocated':>12} {'Apparent':>12}  Owner")
         for owner in summary.owners:
-            yield f"{_sizes(owner.usage)}  {_clean(owner.name or 'unknown')} ({owner.uid})"
+            name = _clean(owner.name or "unknown")
+            yield f"{_sizes(owner.usage)}  {name} ({owner.uid})"
     if summary.omissions:
         yield from ("", "Not included")
         for omission in summary.omissions:
