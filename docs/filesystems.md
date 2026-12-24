@@ -20,6 +20,9 @@ filesystem. That is a design goal, not proof that every filesystem works.
 | Reading a directory without updating its access time | Tried on directories you own | Opened normally |
 | Allocated space | Whether any file reports some | Warning, and ranking by apparent size |
 
+If scanning is too slow or not allowed, `mbi-storage import` can read a list made by
+GNU find instead.
+
 There are currently **no filesystem-specific optimizations**. See
 [decision 0005](adr/0005-filesystem-portability.md) for how they can be added.
 

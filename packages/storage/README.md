@@ -2,8 +2,8 @@
 
 Read-only analysis of scientific and HPC storage.
 
-> **Status: early development, not released.** The snapshot and output formats can
-> change. It has not been tested on Lustre, GPFS or NFS
+> **Status: release candidate, not published.** The snapshot and output formats can
+> change before 1.0. It has not been tested on Lustre, GPFS or NFS
 > ([details](https://github.com/youcef-benmohammed/mbitools/blob/main/docs/filesystems.md)).
 
 ## Install
@@ -103,7 +103,8 @@ mbi-storage import project.list -o project.sqlite
   files moved to tape, because reading them would bring them back.
 - Reading directories or files that you do not own can update their access time.
 - Snapshots and reports contain paths and user names, which can be sensitive. Only you can read
-  these files by default. Anything you share from them can reveal names.
+  these files
+  by default. Anything you share from them can reveal names.
 
 ## License
 

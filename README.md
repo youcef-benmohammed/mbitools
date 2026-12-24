@@ -3,13 +3,14 @@
 **My Bioinformatics Tools**: independent, interoperable tools for practical
 problems in bioinformatics and scientific computing.
 
-> **Status: early development.** Nothing has been released.
+> **Status: early development.** Storage 0.1.0 is a release candidate. Nothing has been
+> published yet.
 
 ## Applications
 
 | Application | Purpose | Status |
 |---|---|---|
-| [Storage](packages/storage/README.md) | Explain what uses space in scientific and HPC storage, and what to review first | In development |
+| [Storage](packages/storage/README.md) | Explain what uses space in scientific and HPC storage, and what to review first | Release candidate |
 
 Other applications will be considered only after Storage is used in practice.
 
@@ -24,6 +25,7 @@ Other applications will be considered only after Storage is used in practice.
 ## Documentation
 
 - [Contributing](CONTRIBUTING.md)
+- [Architecture](docs/architecture.md)
 - [How findings are made](docs/findings.md)
 - [Filesystem support](docs/filesystems.md)
 - [Architecture decisions](docs/adr/README.md)
