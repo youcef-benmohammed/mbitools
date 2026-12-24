@@ -1,16 +1,16 @@
-"""Present a summary as text, JSON or TSV.
+"""Present results as text, JSON or TSV.
 
 File names are untrusted: they can contain control characters or invalid UTF-8.
 """
 
 import base64
 import json
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
+from datetime import UTC, datetime
 
-from mbitools_storage.summary import Summary, Usage
-
-JSON_FORMAT = "mbitools-storage-summary"
-JSON_FORMAT_VERSION = 1
+from mbitools_storage.findings import CATEGORIES, Findings
+from mbitools_storage.summary import Summary
+from mbitools_storage.view import Usage
 
 
 def printable(path: bytes) -> str:
@@ -63,12 +63,20 @@ def _json_usage(usage: Usage) -> dict[str, int]:
     }
 
 
-def to_json(summary: Summary) -> str:
-    """Format as versioned JSON."""
-    document = {
-        "format": JSON_FORMAT,
-        "format_version": JSON_FORMAT_VERSION,
-        "scan": summary.metadata,
+def _date(time_ns: int | None) -> str | None:
+    if time_ns is None:
+        return None
+    return datetime.fromtimestamp(time_ns / 10**9, UTC).date().isoformat()
+
+
+def _json(kind: str, metadata: dict[str, object], content: dict[str, object]) -> str:
+    header = {"format": f"mbitools-storage-{kind}", "format_version": 1}
+    return json.dumps({**header, "scan": metadata, **content}, indent=2)
+
+
+def summary_json(summary: Summary) -> str:
+    """Format a summary as versioned JSON."""
+    content: dict[str, object] = {
         "allocation_reported": summary.allocation_reported,
         "total": {
             "directories": summary.directory_count,
@@ -78,6 +86,15 @@ def to_json(summary: Summary) -> str:
         "omissions": [
             {**_json_path(o.path), "reason": o.reason, "detail": o.detail}
             for o in summary.omissions
+        ],
+        "project_count": summary.project_count,
+        "projects": [
+            {
+                **_json_path(p.path),
+                **_json_usage(p.usage),
+                "newest_file": _date(p.newest_ns),
+            }
+            for p in summary.projects
         ],
         "largest_directories": [
             {**_json_path(d.path), **_json_usage(d.usage)} for d in summary.directories
@@ -90,49 +107,128 @@ def to_json(summary: Summary) -> str:
             }
             for f in summary.files
         ],
+        "types": [{"type": t.label, **_json_usage(t.usage)} for t in summary.types],
+        "ages": [{"age": a.label, **_json_usage(a.usage)} for a in summary.ages],
         "owners": [
             {"uid": o.uid, "name": o.name, **_json_usage(o.usage)}
             for o in summary.owners
         ],
     }
-    return json.dumps(document, indent=2)
+    return _json("summary", summary.metadata, content)
 
 
-def to_tsv(summary: Summary) -> str:
-    """Format as one table. Paths use the same escaping as text output."""
-    rows: list[tuple[str, str, Usage | None, str]] = [
-        ("total", "", summary.total, ""),
-        *(("directory", printable(d.path), d.usage, "") for d in summary.directories),
-        *(("file", printable(f.path), f.usage, "") for f in summary.files),
-        *(("owner", str(o.uid), o.usage, _clean(o.name or "")) for o in summary.owners),
-        *(
-            (o.reason, printable(o.path), None, _clean(o.detail))
-            for o in summary.omissions
-        ),
-    ]
-    lines = ["section\titem\tfiles\tapparent_bytes\tallocated_bytes\tdetail"]
-    for section, item, usage, detail in rows:
-        numbers = (
-            (usage.files, usage.apparent_bytes, usage.allocated_bytes)
-            if usage
-            else ("", "", "")
-        )
-        lines.append("\t".join(map(str, (section, item, *numbers, detail))))
+def findings_json(findings: Findings) -> str:
+    """Format findings as versioned JSON."""
+    content: dict[str, object] = {
+        "allocation_reported": findings.allocation_reported,
+        "unreadable_items": findings.unreadable,
+        "min_size_bytes": findings.min_size,
+        "older_than_days": findings.older_than_days,
+        "rules": [
+            {
+                **group.rule._asdict(),
+                "count": group.count,
+                "total": _json_usage(group.usage),
+                "findings": [
+                    {
+                        **_json_path(f.path),
+                        **_json_usage(f.usage),
+                        "evidence": f.evidence,
+                    }
+                    for f in group.examples
+                ],
+            }
+            for group in findings.rules
+        ],
+    }
+    return _json("findings", findings.metadata, content)
+
+
+def _tsv(header: str, rows: Sequence[Sequence[object]]) -> str:
+    lines = [header.replace(" ", "\t")]
+    lines += ["\t".join("" if v is None else str(v) for v in row) for row in rows]
     return "\n".join(lines)
 
 
-def to_text(summary: Summary) -> str:
-    """Format for a terminal."""
-    return "\n".join(_text_lines(summary))
+def _numbers(usage: Usage) -> tuple[int, int, int]:
+    return usage.files, usage.apparent_bytes, usage.allocated_bytes
 
 
-def _text_lines(summary: Summary) -> Iterator[str]:
-    scan, total = summary.metadata, summary.total
-    counts = summary.omission_counts
-    yield f"Root:         {_clean(scan.get('root'))}"
-    yield f"Filesystem:   {_clean(scan.get('filesystem_type') or 'unknown')}"
-    started, finished = scan.get("started_at"), scan.get("finished_at")
+def summary_tsv(summary: Summary) -> str:
+    """Format as one table. Paths use the same escaping as text output."""
+    none = (None, None, None)
+    rows: list[tuple[object, ...]] = [
+        ("total", None, *_numbers(summary.total), None),
+        *(
+            ("project", printable(p.path), *_numbers(p.usage), _date(p.newest_ns))
+            for p in summary.projects
+        ),
+        *(
+            ("directory", printable(d.path), *_numbers(d.usage), None)
+            for d in summary.directories
+        ),
+        *(("file", printable(f.path), *_numbers(f.usage), None) for f in summary.files),
+        *(("type", t.label, *_numbers(t.usage), None) for t in summary.types),
+        *(("age", a.label, *_numbers(a.usage), None) for a in summary.ages),
+        *(
+            ("owner", o.uid, *_numbers(o.usage), _clean(o.name or ""))
+            for o in summary.owners
+        ),
+        *(
+            (_clean(o.reason), printable(o.path), *none, _clean(o.detail))
+            for o in summary.omissions
+        ),
+    ]
+    header = "section item files apparent_bytes allocated_bytes detail"
+    return _tsv(header, rows)
+
+
+def findings_tsv(findings: Findings) -> str:
+    """Format as one row per listed finding."""
+    rows = [
+        (
+            group.rule.category,
+            group.rule.id,
+            group.rule.confidence,
+            printable(finding.path),
+            *_numbers(finding.usage),
+            finding.evidence,
+        )
+        for group in findings.rules
+        for finding in group.examples
+    ]
+    header = (
+        "category rule confidence path files apparent_bytes allocated_bytes evidence"
+    )
+    return _tsv(header, rows)
+
+
+NO_ALLOCATION = (
+    "This filesystem reported no allocated space for any file, so items are ordered "
+    "by apparent size."
+)
+INCOMPLETE = "Some items could not be read, so the results are incomplete."
+FINDINGS_NOTICE = (
+    "These are suggestions to review, not data that is safe to delete.",
+    "Groups can overlap, so do not add their sizes together.",
+)
+
+
+def summary_text(summary: Summary) -> str:
+    """Format a summary for a terminal."""
+    return "\n".join(_summary_lines(summary))
+
+
+def _header(metadata: dict[str, object]) -> Iterator[str]:
+    yield f"Root:         {_clean(metadata.get('root'))}"
+    yield f"Filesystem:   {_clean(metadata.get('filesystem_type') or 'unknown')}"
+    started, finished = metadata.get("started_at"), metadata.get("finished_at")
     yield f"Scanned:      {_clean(started)} to {_clean(finished)}"
+
+
+def _summary_lines(summary: Summary) -> Iterator[str]:
+    total, counts = summary.total, summary.omission_counts
+    yield from _header(summary.metadata)
     yield (
         f"Entries:      {total.files:,} files, {summary.directory_count:,} directories"
     )
@@ -144,37 +240,89 @@ def _text_lines(summary: Summary) -> Iterator[str]:
         f"{counts['excluded']:,} excluded"
     )
     if counts["error"]:
-        yield ""
-        yield "WARNING: some items could not be read, so the totals are incomplete."
+        yield from ("", f"WARNING: {INCOMPLETE}")
     if not summary.allocation_reported:
-        yield ""
-        yield "WARNING: this filesystem reported no allocated space for any file."
-        yield "Items are ordered by apparent size instead."
+        yield from ("", f"WARNING: {NO_ALLOCATION}")
 
+    yield from _table(
+        f"Directories below the root ({summary.project_count:,} in total)",
+        "Path [newest file]",
+        [
+            (p.usage, f"{printable(p.path)} [{_date(p.newest_ns) or 'none'}]")
+            for p in summary.projects
+        ],
+    )
     for title, items in (
         ("Largest directories, including their contents", summary.directories),
         ("Largest files", summary.files),
     ):
-        if items:
-            yield from ("", title, f"{'Allocated':>12} {'Apparent':>12}  Path")
-            for item in items:
-                yield f"{_sizes(item.usage)}  {printable(item.path)}"
-    if summary.owners:
-        yield from ("", "Owners", f"{'Allocated':>12} {'Apparent':>12}  Owner")
-        for owner in summary.owners:
-            name = _clean(owner.name or "unknown")
-            yield f"{_sizes(owner.usage)}  {name} ({owner.uid})"
+        yield from _table(title, "Path", [(i.usage, printable(i.path)) for i in items])
+    for title, column, groups in (
+        ("File types", "Type (files)", summary.types),
+        ("Last modification", "Age at scan time (files)", summary.ages),
+    ):
+        rows = [(g.usage, f"{g.label} ({g.usage.files:,})") for g in groups]
+        yield from _table(title, column, rows)
+    owners = [(o.usage, f"{_clean(o.name or o.uid)} ({o.uid})") for o in summary.owners]
+    yield from _table("Owners", "Owner", owners)
     if summary.omissions:
         yield from ("", "Not included")
-        for omission in summary.omissions:
-            path = printable(omission.path)
-            yield f"  {omission.reason} ({_clean(omission.detail)}): {path}"
+        for o in summary.omissions:
+            yield f"  {_clean(o.reason)} ({_clean(o.detail)}): {printable(o.path)}"
         hidden = sum(counts.values()) - len(summary.omissions)
-        if hidden:
+        if hidden > 0:
             yield f"  ... and {hidden:,} more"
 
 
-def _sizes(usage: Usage) -> str:
-    allocated = human_size(usage.allocated_bytes)
-    apparent = human_size(usage.apparent_bytes)
-    return f"{allocated:>12} {apparent:>12}"
+def findings_text(findings: Findings) -> str:
+    """Format findings for a terminal."""
+    return "\n".join(_findings_lines(findings))
+
+
+def _findings_lines(findings: Findings) -> Iterator[str]:
+    yield from _header(findings.metadata)
+    yield from ("", *FINDINGS_NOTICE)
+    yield (
+        f"Items smaller than {human_size(findings.min_size)} are left out. "
+        f"'Old' means {findings.older_than_days:,} days before the scan."
+    )
+    if findings.unreadable:
+        yield from ("", f"WARNING: {INCOMPLETE}")
+    if not findings.allocation_reported:
+        yield from ("", f"WARNING: {NO_ALLOCATION}")
+    if not findings.rules:
+        yield from ("", "Nothing to review was found.")
+    category = None
+    for group in findings.rules:
+        rule = group.rule
+        if rule.category != category:
+            category = rule.category
+            yield from ("", f"=== {CATEGORIES[category]} ===")
+        usage = group.usage
+        size = human_size(
+            usage.allocated_bytes
+            if findings.allocation_reported
+            else usage.apparent_bytes
+        )
+        title = f"{rule.title}: {group.count:,}, {size} ({rule.confidence} confidence)"
+        yield from ("", title, f"  Why:   {rule.reason}", f"  Check: {rule.check}")
+        rows = [
+            (f.usage, f"{printable(f.path)} ({f.evidence})") for f in group.examples
+        ]
+        yield from _rows("Path (evidence)", rows)
+        if group.count > len(rows):
+            yield f"  ... and {group.count - len(rows):,} more"
+
+
+def _table(title: str, column: str, rows: list[tuple[Usage, str]]) -> Iterator[str]:
+    if rows:
+        yield from ("", title)
+        yield from _rows(column, rows)
+
+
+def _rows(column: str, rows: list[tuple[Usage, str]]) -> Iterator[str]:
+    yield f"{'Allocated':>12} {'Apparent':>12}  {column}"
+    for usage, text in rows:
+        allocated = human_size(usage.allocated_bytes)
+        apparent = human_size(usage.apparent_bytes)
+        yield f"{allocated:>12} {apparent:>12}  {text}"

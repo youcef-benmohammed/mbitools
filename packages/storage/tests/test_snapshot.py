@@ -20,6 +20,7 @@ from mbitools_storage.snapshot import (
     write_snapshot,
 )
 from mbitools_storage.summary import Summary, summarize
+from mbitools_storage.view import View
 
 
 def directory(id: int, parent: int | None, name: bytes) -> DirectoryRecord:
@@ -58,7 +59,7 @@ def summary_of(path: Path, *batches: Batch, top: int = 10) -> Summary:
     write_snapshot(path, batches, dict)
     db = open_snapshot(path)
     try:
-        return summarize(db, top)
+        return summarize(View(db), top)
     finally:
         db.close()
 
@@ -216,5 +217,5 @@ def test_damaged_directory_trees_are_rejected(tmp_path: Path, damage: str) -> No
     db.close()
     db = open_snapshot(path)
     with pytest.raises(SnapshotError, match="damaged"):
-        summarize(db)
+        View(db)
     db.close()

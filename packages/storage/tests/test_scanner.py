@@ -4,7 +4,9 @@ import subprocess
 import threading
 import time
 from collections.abc import Callable, Iterator
+from contextlib import closing
 from dataclasses import replace
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -13,7 +15,9 @@ from conftest import Summarizer
 from mbitools_storage.filesystem import detect
 from mbitools_storage.records import Batch
 from mbitools_storage.scanner import Scanner
-from mbitools_storage.summary import Summary
+from mbitools_storage.snapshot import open_snapshot, write_snapshot
+from mbitools_storage.summary import Summary, summarize
+from mbitools_storage.view import View
 
 
 def du(root: Path) -> int:
@@ -244,3 +248,32 @@ def test_abandoned_scan_stops_its_threads(tree: Path) -> None:
     while threading.active_count() > before and time.monotonic() < deadline:
         time.sleep(0.01)
     assert threading.active_count() == before
+
+
+def test_projects_types_and_ages(tree: Path, tmp_path: Path) -> None:
+    old = tree / "project" / "raw" / "reads.fastq.gz"
+    os.utime(old, (0, time.time() - 400 * 86_400))
+    snapshot = tmp_path / "s"
+    started = datetime.now(UTC).isoformat()
+    scanner = Scanner(bytes(tree), detect(bytes(tree)))
+    write_snapshot(snapshot, scanner, lambda: {"started_at": started})
+    with closing(open_snapshot(snapshot)) as db:
+        summary = summarize(View(db))
+    assert [p.path for p in summary.projects] == [
+        bytes(tree / "project"),
+        bytes(tree / "empty"),
+    ]
+    assert summary.projects[0].usage.allocated_bytes == du(tree / "project")
+    assert summary.projects[1].newest_ns is None
+    types = {t.label: t.usage.files for t in summary.types}
+    assert types == {
+        "FASTQ, compressed": 1,
+        "BAM": 2,
+        "Text": 1,
+        "Other": 1,
+        "Symlink or special file": 3,
+    }
+    ages = {a.label: a.usage.files for a in summary.ages}
+    assert ages == {"under 30 days": 7, "1 to 2 years": 1}
+    for groups in (summary.types, summary.ages):
+        assert sum(g.usage.files for g in groups) == summary.total.files

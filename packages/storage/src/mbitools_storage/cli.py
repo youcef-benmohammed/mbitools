@@ -2,27 +2,45 @@
 
 import argparse
 import os
+import re
 import sqlite3
 import sys
 import time
-from collections.abc import Iterable, Iterator, Sequence
+from collections.abc import Callable, Iterable, Iterator, Sequence
+from contextlib import closing, contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 
 from mbitools_storage import __version__
 from mbitools_storage.filesystem import detect
-from mbitools_storage.output import printable, to_json, to_text, to_tsv
+from mbitools_storage.findings import (
+    DEFAULT_MIN_SIZE,
+    DEFAULT_OLDER_THAN_DAYS,
+    find,
+)
+from mbitools_storage.output import (
+    findings_json,
+    findings_text,
+    findings_tsv,
+    printable,
+    summary_json,
+    summary_text,
+    summary_tsv,
+)
 from mbitools_storage.records import Batch
 from mbitools_storage.scanner import Scanner
 from mbitools_storage.snapshot import SnapshotError, open_snapshot, write_snapshot
 from mbitools_storage.summary import summarize
+from mbitools_storage.view import View
 
 EXIT_OK = 0
 EXIT_FAILURE = 1
 EXIT_INCOMPLETE = 3  # Finished, but some items could not be read.
 EXIT_INTERRUPTED = 130
 
-_FORMATS = {"text": to_text, "json": to_json, "tsv": to_tsv}
+_SUMMARY_FORMATS = {"text": summary_text, "json": summary_json, "tsv": summary_tsv}
+_FINDINGS_FORMATS = {"text": findings_text, "json": findings_json, "tsv": findings_tsv}
+_SIZE_UNITS = {"": 1, "K": 1024, "M": 1024**2, "G": 1024**3, "T": 1024**4}
 
 
 class _UserError(Exception):
@@ -36,10 +54,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     if arguments.command is None:
         parser.print_help()
         return EXIT_OK
+    run: Callable[[argparse.Namespace], int] = arguments.run
     try:
-        status = (
-            _scan(arguments) if arguments.command == "scan" else _summary(arguments)
-        )
+        status = run(arguments)
         sys.stdout.flush()
         return status
     except KeyboardInterrupt:
@@ -101,24 +118,71 @@ def _parser() -> argparse.ArgumentParser:
         "(can be repeated)",
     )
 
-    summary = commands.add_parser(
-        "summary",
-        help="show the totals of a snapshot",
-        description="Show the totals of a snapshot without reading the scanned tree.",
-        allow_abbrev=False,
-    )
-    summary.add_argument("snapshot", type=Path, help="snapshot created by 'scan'")
-    summary.add_argument(
-        "--format", choices=_FORMATS, default="text", help="default: %(default)s"
-    )
-    summary.add_argument(
+    scan.set_defaults(run=_scan)
+
+    snapshot = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
+    snapshot.add_argument("snapshot", type=Path, help="snapshot to read")
+    snapshot.add_argument(
         "--top",
         type=_positive,
         default=20,
         metavar="N",
         help="number of paths to list per section (default: %(default)s)",
     )
+    snapshot.add_argument(
+        "--anonymous",
+        action="store_true",
+        help="replace path and user names with codes",
+    )
+    formats = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
+    formats.add_argument(
+        "--format",
+        choices=("text", "json", "tsv"),
+        default="text",
+        help="default: %(default)s",
+    )
+    rules = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
+    rules.add_argument(
+        "--min-size",
+        type=_size,
+        default=DEFAULT_MIN_SIZE,
+        metavar="SIZE",
+        help="leave out smaller items, for example 500M or 2G (default: 1M)",
+    )
+    rules.add_argument(
+        "--older-than",
+        type=_positive,
+        default=DEFAULT_OLDER_THAN_DAYS,
+        metavar="DAYS",
+        help="age of data suggested for archiving (default: %(default)s)",
+    )
+
+    summary = commands.add_parser(
+        "summary",
+        parents=[snapshot, formats],
+        help="show the totals of a snapshot",
+        description="Show the totals of a snapshot without reading the scanned tree.",
+        allow_abbrev=False,
+    )
+    summary.set_defaults(run=_summary)
+    findings = commands.add_parser(
+        "findings",
+        parents=[snapshot, formats, rules],
+        help="suggest data to review",
+        description="Suggest temporary, intermediate, redundant and inactive data to "
+        "review. Nothing is changed, and no suggestion means that data is safe to "
+        "delete.",
+        allow_abbrev=False,
+    )
+    findings.set_defaults(run=_findings)
     return parser
+
+
+def _size(text: str) -> int:
+    match = re.fullmatch(r"(\d+)([KMGT]?)", text.upper())
+    if not match:
+        raise argparse.ArgumentTypeError("must be a size such as 500M or 2G")
+    return int(match[1]) * _SIZE_UNITS[match[2]]
 
 
 def _positive(text: str) -> int:
@@ -179,13 +243,28 @@ def _scan(arguments: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+@contextmanager
+def _view(arguments: argparse.Namespace) -> Iterator[View]:
+    with closing(open_snapshot(arguments.snapshot)) as db:
+        yield View(db, anonymous=arguments.anonymous)
+
+
 def _summary(arguments: argparse.Namespace) -> int:
-    db = open_snapshot(arguments.snapshot)
-    try:
-        text = _FORMATS[arguments.format](summarize(db, arguments.top))
-    finally:
-        db.close()
-    print(text)
+    with _view(arguments) as view:
+        summary = summarize(view, arguments.top)
+    print(_SUMMARY_FORMATS[arguments.format](summary))
+    return EXIT_OK
+
+
+def _findings(arguments: argparse.Namespace) -> int:
+    with _view(arguments) as view:
+        findings = find(
+            view,
+            top=arguments.top,
+            min_size=arguments.min_size,
+            older_than_days=arguments.older_than,
+        )
+    print(_FINDINGS_FORMATS[arguments.format](findings))
     return EXIT_OK
 
 
