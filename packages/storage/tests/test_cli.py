@@ -31,6 +31,7 @@ def test_without_arguments_prints_help(capsys: pytest.CaptureFixture[str]) -> No
         ["--delete"],
         ["scan", "/"],
         ["scan", "/", "-o", "x", "--threads", "0"],
+        ["scan", "/", "-o", "x", "--threads", "65"],
         ["scan", "/", "-o", "x", "--max-rate", "fast"],
         ["summary", "x", "--format", "xml"],
     ],

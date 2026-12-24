@@ -77,7 +77,7 @@ def test_system_calls_only_write_to_the_output(
     writing = re.compile(r"O_WRONLY|O_RDWR|O_CREAT|O_TRUNC|O_APPEND")
     read_only = re.compile(
         r"^\d+ +(open|openat|openat2|stat|lstat|statx|newfstatat|access|faccessat2?"
-        r"|readlink|readlinkat|getcwd|execve|statfs)\("
+        r"|readlink|readlinkat|[lf]?getxattr|getcwd|execve|statfs)\("
     )
     for line in lines:
         if (

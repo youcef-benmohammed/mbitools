@@ -11,6 +11,7 @@ from datetime import UTC, datetime
 from mbitools_storage.compare import Change, Comparison, size_change
 from mbitools_storage.duplicates import Duplicates
 from mbitools_storage.findings import CATEGORIES, Findings
+from mbitools_storage.residency import Residency
 from mbitools_storage.summary import Summary
 from mbitools_storage.view import Usage
 
@@ -346,13 +347,26 @@ def _rows(column: str, rows: list[tuple[Usage, str]]) -> Iterator[str]:
 
 
 READING_NOTICE = "Identical contents do not mean that a copy is unneeded."
+OFFLINE_LIMITS = (
+    "Offline files are recognised only by the space they use and, on Lustre, by their "
+    "layout. Other systems can hide them."
+)
+RECALL_SUSPECTED = (
+    "A file gained space while it was read, as if it was recalled from slower "
+    "storage. No other partly stored file was read after it."
+)
 
 
 def duplicates_json(result: Duplicates) -> str:
     """Format confirmed duplicates as versioned JSON."""
     content: dict[str, object] = {
         "min_size_bytes": result.min_size,
-        "unallocated_files_ignored": result.unallocated_count,
+        "not_read": {
+            "maybe_offline": _json_usage(result.not_read["offline"]),
+            "partly_stored": _json_usage(result.not_read["partial"]),
+        },
+        "recall_suspected": result.recall_suspected,
+        "detection_limits": OFFLINE_LIMITS,
         "files_compared": result.files_compared,
         "bytes_read": result.bytes_read,
         "group_count": result.group_count,
@@ -398,12 +412,18 @@ def _duplicates_lines(result: Duplicates) -> Iterator[str]:
         f"{human_size(result.extra.allocated_bytes)} allocated, "
         f"{human_size(result.extra.apparent_bytes)} apparent"
     )
-    if result.unallocated_count:
-        yield (
-            f"Not read:     {result.unallocated_count:,} files that use no space, "
-            "because they may be on tape"
-        )
-    yield from ("", READING_NOTICE)
+    reasons: tuple[tuple[Residency, str], ...] = (
+        ("offline", "may be offline, for example on tape"),
+        ("partial", "use less space than their size"),
+    )
+    for state, reason in reasons:
+        usage = result.not_read[state]
+        if usage.files:
+            size = human_size(usage.apparent_bytes)
+            yield f"Not read:     {usage.files:,} files ({size}) that {reason}"
+    if result.recall_suspected:
+        yield from ("", f"WARNING: {RECALL_SUSPECTED}")
+    yield from ("", READING_NOTICE, OFFLINE_LIMITS)
     for g in result.groups:
         yield from ("", f"{len(g.paths)} files of {human_size(g.size)}")
         yield from (f"  {printable(path)}" for path in g.paths)
