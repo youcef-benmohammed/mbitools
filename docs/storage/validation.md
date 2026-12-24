@@ -6,12 +6,14 @@ names. Use it before you rely on Storage on a new system.
 
 ## Results
 
-Done on 2026-12-24, all in virtual machines and never with research data.
+Done on 2026-12-24, in virtual machines unless the table says otherwise, and never with
+research data.
 
 | Filesystem | Basic checks | Offline files |
 |---|---|---|
 | ext4, XFS, btrfs, btrfs with zstd, tmpfs, overlay, FUSE | 10 of 10 | |
 | NFS 3, NFS 4.2 (Linux 6.8 server) | 10 of 10 for each | Not possible here |
+| NFS 4 on a Slurm cluster, in a batch job (Linux 6.1 client), run and reported by a user | 10 of 10 | Not done |
 | Lustre 2.17.90 (one MDT, two OSTs, ldiskfs) | 10 of 10 | 4 of 4 |
 | **GPFS/Spectrum Scale** | **Not done**: it is proprietary | **Not done** |
 
@@ -21,7 +23,8 @@ described in the [deployment guide](hpc-deployment.md).
 
 What this does **not** show:
 
-- Behaviour on a production system, with its versions, load and number of users
+- Behaviour with large trees or under heavy load on a production system: the cluster
+  check used about 500 synthetic files
 - A real tape library, or HSM products other than Lustre's own with its POSIX copytool
 - Speed on shared storage
 - Anything about GPFS

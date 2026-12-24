@@ -6,7 +6,8 @@ It answers three questions: what uses the space, what is worth reviewing first, 
 what has grown since last time. It never deletes or changes your data.
 
 > **Status: beta.** Tested on common Linux filesystems, NFS and Lustre with HSM, in
-> virtual machines and not on a production cluster. GPFS is not tested
+> virtual machines, and with small synthetic files on the NFS storage of one Slurm
+> cluster. GPFS is not tested
 > ([details](https://github.com/youcef-benmohammed/mbitools/blob/main/docs/storage/filesystems.md)).
 
 ## Install
