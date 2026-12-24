@@ -51,7 +51,7 @@ Useful options:
   also have a `path_base64` field.
 - `--top N` changes how many paths are listed.
 - `--anonymous` replaces path and user names with codes, for sharing. File types,
-  sizes, dates and the directory structure stay visible.
+  sizes, dates and the directory structure stay visible. Checksums are left out.
 
 ## On shared storage
 
@@ -77,7 +77,7 @@ If your administrators can list the files for you, no scan is needed. Create the
 with GNU find, using an absolute path:
 
 ```bash
-find /data/project -xdev -printf '%y %s %b %T@ %U %G %D %i %n %p\0' > project.list
+find /data/project -xdev -printf '%y %s %b %T@ %U %G %D %i %n %u %p\0' > project.list
 ```
 
 ```bash

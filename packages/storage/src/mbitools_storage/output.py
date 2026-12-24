@@ -373,11 +373,13 @@ def duplicates_json(result: Duplicates) -> str:
 
 
 def duplicates_tsv(result: Duplicates) -> str:
-    """Format as one row per file. Files with the same SHA-256 are identical."""
+    """Format as one row per file. Files in the same group are identical."""
     rows = [
-        (g.sha256, g.size, printable(path)) for g in result.groups for path in g.paths
+        (number, g.sha256, g.size, printable(path))
+        for number, g in enumerate(result.groups, 1)
+        for path in g.paths
     ]
-    return _tsv("sha256 size_bytes path", rows)
+    return _tsv("group sha256 size_bytes path", rows)
 
 
 def duplicates_text(result: Duplicates) -> str:

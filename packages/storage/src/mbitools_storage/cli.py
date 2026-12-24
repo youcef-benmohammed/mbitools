@@ -7,9 +7,10 @@ import sqlite3
 import sys
 import time
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
-from contextlib import closing, contextmanager
+from contextlib import closing, contextmanager, suppress
 from datetime import UTC, datetime
 from itertools import chain
+from os.path import samestat
 from pathlib import Path
 from typing import BinaryIO
 
@@ -41,7 +42,12 @@ from mbitools_storage.output import (
 from mbitools_storage.records import ROOT_ID, Batch
 from mbitools_storage.report import to_html
 from mbitools_storage.scanner import Scanner
-from mbitools_storage.snapshot import SnapshotError, open_snapshot, write_snapshot
+from mbitools_storage.snapshot import (
+    SnapshotError,
+    open_snapshot,
+    user_name,
+    write_snapshot,
+)
 from mbitools_storage.summary import summarize
 from mbitools_storage.view import Paths, View
 
@@ -311,7 +317,12 @@ def _new_file(output: Path, root: Path) -> Path:
     """Return the full path of a file to create, which must be outside ``root``."""
     output = output.parent.resolve(strict=True) / output.name
     # Compare identities as well as names, to recognise bind mounts.
-    if root.exists() and any(parent.samefile(root) for parent in output.parents):
+    inside = output.is_relative_to(root)
+    # The root of a snapshot may be missing here, or not accessible to this user.
+    with suppress(OSError):
+        identity = root.stat()
+        inside |= any(samestat(parent.stat(), identity) for parent in output.parents)
+    if inside:
         raise _UserError("the output must be outside the scanned directory")
     return output
 
@@ -366,15 +377,20 @@ def _import_stream(stream: BinaryIO, started: str, output: Path) -> int:
         "filesystem_type": None,
         "exclude": [],
     }
-    return _record(output, chain([first], batches), metadata)
+    return _record(output, chain([first], batches), metadata, listing.owners.get)
 
 
 def _record(
-    output: Path, source: Iterable[Batch], metadata: Mapping[str, object]
+    output: Path,
+    source: Iterable[Batch],
+    metadata: Mapping[str, object],
+    owner_name: Callable[[int], str | None] = user_name,
 ) -> int:
     progress = _Progress(source)
     try:
-        write_snapshot(output, progress, lambda: {**metadata, "finished_at": _now()})
+        write_snapshot(
+            output, progress, lambda: {**metadata, "finished_at": _now()}, owner_name
+        )
     except FileExistsError:
         raise _UserError("the output already exists and is never replaced") from None
     except BaseException:

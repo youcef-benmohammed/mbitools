@@ -17,7 +17,8 @@ hours, load shared storage, and bring back files that were moved to tape.
 - A file is skipped, and reported, if it changed since the scan.
 - Files with no allocated space are never opened, but they are counted. This also
   applies when no file in the snapshot uses space, because all may be on tape.
-- Symlinks are not followed.
+- Allocated space is checked again before reading, because files can move to tape
+  after the scan. Symlinks are not followed.
 - Reading uses one thread and can be limited with `--max-read-rate`.
 
 ## Consequences

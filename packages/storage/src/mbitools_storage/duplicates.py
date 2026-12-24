@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from itertools import groupby
 from typing import NamedTuple
 
+from mbitools_storage.filesystem import open_keeping_atime
 from mbitools_storage.snapshot import to_signed
 from mbitools_storage.view import Paths, Usage, View
 
@@ -21,7 +22,7 @@ _FLAGS = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC
 class DuplicateGroup:
     """Files with identical contents. ``extra`` is the usage of all but one."""
 
-    sha256: str
+    sha256: str | None  # None when anonymous, because it can identify known data.
     size: int
     paths: list[bytes]
     extra: Usage
@@ -66,22 +67,24 @@ class _Reader:
 
     def __init__(self, max_bytes_per_second: int | None) -> None:
         self._limit = max_bytes_per_second
-        self._started = time.monotonic()
+        self._chunk = min(_CHUNK, max_bytes_per_second or _CHUNK)
+        self._due = 0.0
         self.bytes_read = 0
 
-    def _count(self, amount: int) -> None:
-        self.bytes_read += amount
+    def _read(self, descriptor: int, amount: int, offset: int) -> bytes:
+        started = time.monotonic()
+        data = os.pread(descriptor, amount, offset)
+        self.bytes_read += len(data)
         if self._limit:
-            due = self._started + self.bytes_read / self._limit
-            if (delay := due - time.monotonic()) > 0:
+            # Time spent on anything else must not allow a faster read later.
+            self._due = max(self._due, started) + len(data) / self._limit
+            if (delay := self._due - time.monotonic()) > 0:
                 time.sleep(delay)
+        return data
 
     def _open(self, file: _Candidate) -> int:
         try:
-            try:
-                descriptor = os.open(file.path, _FLAGS | os.O_NOATIME)
-            except PermissionError:
-                descriptor = os.open(file.path, _FLAGS)
+            descriptor = open_keeping_atime(file.path, _FLAGS)
         except OSError as error:
             raise _Skipped(error.strerror or "cannot be opened") from error
         self._check(file, descriptor)
@@ -99,18 +102,20 @@ class _Reader:
         if not same:
             os.close(descriptor)
             raise _Skipped("changed since the scan")
+        if info.st_blocks == 0:
+            os.close(descriptor)
+            raise _Skipped("uses no space since the scan, so it may be on tape")
 
     def edges(self, file: _Candidate) -> bytes:
         """Hash the start and end, which is enough to tell most files apart."""
         descriptor = self._open(file)
         try:
-            data = os.pread(descriptor, _EDGE, 0)
-            data += os.pread(descriptor, _EDGE, max(0, file.size - _EDGE))
+            data = self._read(descriptor, _EDGE, 0)
+            data += self._read(descriptor, _EDGE, max(0, file.size - _EDGE))
         except OSError as error:
             raise _Skipped(error.strerror or "cannot be read") from error
         finally:
             os.close(descriptor)
-        self._count(len(data))
         return hashlib.sha256(data).digest()
 
     def contents(self, file: _Candidate) -> bytes:
@@ -119,10 +124,9 @@ class _Reader:
         total = 0
         descriptor = self._open(file)
         try:
-            while data := os.read(descriptor, _CHUNK):
+            while data := self._read(descriptor, self._chunk, total):
                 digest.update(data)
                 total += len(data)
-                self._count(len(data))
             changed = os.fstat(descriptor).st_mtime_ns != file.mtime_ns
         except OSError as error:
             raise _Skipped(error.strerror or "cannot be read") from error
@@ -180,7 +184,8 @@ def find_duplicates(
                     extra.files, extra.apparent_bytes, extra.allocated_bytes
                 )
                 shown = [file.shown for file in same]
-                groups.append(DuplicateGroup(digest.hex(), size, shown, extra))
+                sha256 = None if view.anonymous else digest.hex()
+                groups.append(DuplicateGroup(sha256, size, shown, extra))
     groups.sort(key=lambda g: (-view.rank(g.extra), g.paths))
     result.group_count = len(groups)
     result.groups = groups[:top]

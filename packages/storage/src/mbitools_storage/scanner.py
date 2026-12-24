@@ -10,7 +10,7 @@ import time
 from collections.abc import Iterator, Sequence
 from typing import NamedTuple
 
-from mbitools_storage.filesystem import Filesystem
+from mbitools_storage.filesystem import Filesystem, open_keeping_atime
 from mbitools_storage.records import (
     ROOT_ID,
     Batch,
@@ -185,14 +185,8 @@ class Scanner:
             return self._last_id
 
     def _open(self, task: _Task) -> int:
-        # O_NOATIME keeps the directory's access time. Only the owner or root may
-        # ask for it, and some filesystems refuse or ignore it.
         if self._effective_uid in (0, task.uid):
-            try:
-                return os.open(task.path, _OPEN_DIRECTORY | os.O_NOATIME)
-            except OSError as error:
-                if error.errno not in (errno.EPERM, errno.EINVAL, errno.EOPNOTSUPP):
-                    raise
+            return open_keeping_atime(task.path, _OPEN_DIRECTORY)
         return os.open(task.path, _OPEN_DIRECTORY)
 
     def _read_directory(self, task: _Task) -> None:

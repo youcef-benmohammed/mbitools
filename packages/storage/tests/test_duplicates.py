@@ -1,3 +1,4 @@
+import errno
 import os
 import time
 from collections.abc import Callable
@@ -6,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from mbitools_storage.duplicates import Duplicates, find_duplicates
+from mbitools_storage.duplicates import Duplicates, _Reader, find_duplicates
 from mbitools_storage.filesystem import detect
 from mbitools_storage.output import duplicates_json, duplicates_text, duplicates_tsv
 from mbitools_storage.scanner import Scanner
@@ -100,6 +101,42 @@ def test_files_without_allocated_space_are_never_read(root: Path, others: bool) 
     assert "2 files that use no space" in duplicates_text(result)
 
 
+def test_files_moved_to_tape_after_the_scan_are_not_read(root: Path) -> None:
+    for name in ("a", "b"):
+        (root / name).write_bytes(b"x" * SIZE)
+
+    def migrate() -> None:
+        for name in ("a", "b"):
+            path = root / name
+            time_ns = path.stat().st_mtime_ns
+            os.truncate(path, 0)
+            os.truncate(path, SIZE)
+            os.utime(path, ns=(time_ns, time_ns))
+            assert path.stat().st_blocks == 0
+
+    result = duplicates(root, migrate)
+    assert (result.skipped_count, result.bytes_read) == (2, 0)
+    assert "tape" in result.skipped[0].reason
+
+
+@pytest.mark.parametrize("code", [errno.EPERM, errno.EINVAL, errno.EOPNOTSUPP])
+def test_filesystems_that_refuse_noatime(
+    root: Path, monkeypatch: pytest.MonkeyPatch, code: int
+) -> None:
+    for name in ("a", "b"):
+        (root / name).write_bytes(b"x" * SIZE)
+    real = os.open
+
+    def refuse(path: bytes, flags: int, *arguments: int) -> int:
+        if flags & os.O_NOATIME:
+            raise OSError(code, "refused")
+        return real(path, flags, *arguments)
+
+    monkeypatch.setattr(os, "open", refuse)
+    result = duplicates(root)
+    assert (result.group_count, result.skipped_count) == (1, 0)
+
+
 @pytest.mark.parametrize("kind", ["modified", "removed", "symlink", "fifo"])
 def test_files_changed_since_the_scan_are_skipped(root: Path, kind: str) -> None:
     data = os.urandom(SIZE)
@@ -133,6 +170,30 @@ def test_read_rate_is_limited(root: Path) -> None:
     assert time.monotonic() - start >= result.bytes_read / 2_000_000 * 0.95
 
 
+def test_pauses_do_not_allow_faster_reading(
+    root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    now = 1000.0
+
+    def sleep(delay: float) -> None:
+        nonlocal now
+        now += delay
+
+    monkeypatch.setattr(time, "monotonic", lambda: now)
+    monkeypatch.setattr(time, "sleep", sleep)
+    (root / "a").write_bytes(b"x" * 1000)
+    reader = _Reader(100)
+    descriptor = os.open(root / "a", os.O_RDONLY)
+    try:
+        for _ in range(2):
+            now += 3600
+            started = now
+            reader._read(descriptor, 1000, 0)
+            assert now - started == pytest.approx(10)
+    finally:
+        os.close(descriptor)
+
+
 def test_formats(root: Path) -> None:
     for number in range(3):
         for copy in "ab":
@@ -142,5 +203,8 @@ def test_formats(root: Path) -> None:
     assert "do not mean that a copy is unneeded" in duplicates_text(result)
     assert duplicates_tsv(result).count("\n") == 4
     hidden = duplicates(root, anonymous=True)
-    for text in map(lambda f: f(hidden), (duplicates_text, duplicates_json)):
-        assert "private" not in text
+    for formatter in (duplicates_text, duplicates_json, duplicates_tsv):
+        assert "private" not in formatter(hidden)
+        for group in result.groups:
+            assert str(group.sha256) not in formatter(hidden)
+    assert "None" not in duplicates_tsv(hidden)

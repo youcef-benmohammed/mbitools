@@ -1,6 +1,10 @@
+import errno
 import io
+import os
+import pwd
 import subprocess
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -8,7 +12,7 @@ from mbitools_storage.cli import main
 from mbitools_storage.listing import FIND_FORMAT, Listing, ListingError
 from mbitools_storage.records import Batch
 
-ROOT = b"d 4096 8 100.5000000000 0 0 1 2 3 /data\0"
+ROOT = b"d 4096 8 100.5000000000 0 0 1 2 3 ann /data\0"
 
 
 def read(data: bytes) -> Batch:
@@ -48,10 +52,10 @@ def test_times_keep_nanoseconds() -> None:
 def test_other_filesystems_are_left_out() -> None:
     batch = read(
         ROOT
-        + b"d 1 8 0.0 0 0 9 1 2 /data/other\0"
-        + b"d 1 8 0.0 0 0 9 1 2 /data/other/sub\0"
-        + b"f 1 8 0.0 0 0 9 1 1 /data/other/sub/file\0"
-        + b"f 1 8 0.0 0 0 1 1 1 /data/file\0"
+        + b"d 1 8 0.0 0 0 9 1 2 ann /data/other\0"
+        + b"d 1 8 0.0 0 0 9 1 2 ann /data/other/sub\0"
+        + b"f 1 8 0.0 0 0 9 1 1 ann /data/other/sub/file\0"
+        + b"f 1 8 0.0 0 0 1 1 1 ann /data/file\0"
     )
     assert len(batch.directories) == 1
     assert [f.name for f in batch.files] == [b"file"]
@@ -66,8 +70,11 @@ def test_other_filesystems_are_left_out() -> None:
         (ROOT[:-1], "cut off"),
         (ROOT.replace(b"d ", b"f "), "first item"),
         (ROOT.replace(b"/data", b"data"), "unexpected format"),
-        (ROOT + b"f 1 8 0.0 0 0 1 1 1 /data/a/b\0", "record 2: an item comes before"),
-        (ROOT + b"f 1 8 0.0 0 0 1 1 1 /other\0", "another root"),
+        (
+            ROOT + b"f 1 8 0.0 0 0 1 1 1 ann /data/a/b\0",
+            "record 2: an item comes before",
+        ),
+        (ROOT + b"f 1 8 0.0 0 0 1 1 1 ann /other\0", "another root"),
         (ROOT + ROOT.replace(b"/data", b"/data/a") * 2, "listed twice"),
     ],
 )
@@ -84,3 +91,47 @@ def test_bad_list_is_reported_without_a_traceback(
     assert main(["import", str(tmp_path / "list"), "-o", str(output)]) == 1
     assert "error: the list is cut off" in capsys.readouterr().err
     assert not output.exists()
+
+
+def test_list_without_separators_is_rejected_early() -> None:
+    stream = io.BytesIO(b"x" * (8 * 1024**2))
+    with pytest.raises(ListingError, match="too long"):
+        list(Listing(stream))
+    assert stream.tell() <= 3 * 1024**2
+
+
+def test_owner_names_come_from_the_list(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    uid = os.getuid()
+    here = pwd.getpwuid(uid).pw_name
+    other = uid + 54321
+    (tmp_path / "list").write_bytes(
+        b"d 1 8 0.0 %d 0 1 2 3 Ann Lee /none\0" % uid
+        + b"f 1 8 0.0 %d 0 1 3 1 Ann Lee /none/a\0" % uid
+        + b"f 1 8 0.0 %d 0 1 4 1 %d /none/b\0" % (other, other)
+    )
+    snapshot = str(tmp_path / "s")
+    assert main(["import", str(tmp_path / "list"), "-o", snapshot]) == 0
+    assert main(["summary", snapshot]) == 0
+    text = capsys.readouterr().out
+    assert f"Ann Lee ({uid})" in text
+    assert f"{here} ({uid})" not in text
+    assert f"{other} ({other})" in text
+
+
+def test_root_that_cannot_be_examined_is_accepted(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / "list").write_bytes(ROOT.replace(b"/data", b"/closed/lab"))
+    real = os.stat
+
+    def stat(path: Any, **options: Any) -> os.stat_result:
+        if os.fspath(path) == "/closed/lab":
+            raise PermissionError(errno.EACCES, "Permission denied")
+        return real(path, **options)
+
+    monkeypatch.setattr(os, "stat", stat)
+    snapshot = str(tmp_path / "s")
+    assert main(["import", str(tmp_path / "list"), "-o", snapshot]) == 0
+    assert main(["report", snapshot, "-o", str(tmp_path / "r.html")]) == 0

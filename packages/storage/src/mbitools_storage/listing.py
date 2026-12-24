@@ -16,16 +16,18 @@ from mbitools_storage.records import (
     Omission,
 )
 
-# type, size, 512-byte blocks, mtime, uid, gid, device, inode, links, path
-FIND_FORMAT = r"%y %s %b %T@ %U %G %D %i %n %p\0"
+# type, size, 512-byte blocks, mtime, uid, gid, device, inode, links, user, path
+FIND_FORMAT = r"%y %s %b %T@ %U %G %D %i %n %u %p\0"
 
 _RECORD = re.compile(
-    rb"(\S) (\d+) (\d+) (-?\d+)(?:\.(\d+))? (\d+) (\d+) (\d+) (\d+) (\d+) (/.*)",
+    rb"(\S) (\d+) (\d+) (-?\d+)(?:\.(\d+))? (\d+) (\d+) "
+    rb"(\d+) (\d+) (\d+) ([^/]*) (/.*)",
     re.DOTALL,
 )
 _KINDS: dict[bytes, FileKind] = {b"f": "file", b"l": "symlink"}
 _BATCH_SIZE = 2000
 _READ_SIZE = 1024**2
+_MAX_RECORD = 1024**2
 
 
 class ListingError(Exception):
@@ -41,6 +43,9 @@ class Listing:
         self._outside: set[bytes] = set()
         self._device = 0
         self.root = b""
+        # Names come from the machine that made the list. Here, the same identifiers
+        # may belong to other people.
+        self.owners: dict[int, str] = {}
 
     def __iter__(self) -> Iterator[Batch]:
         batch = Batch()
@@ -61,6 +66,8 @@ class Listing:
         while data := self._stream.read(_READ_SIZE):
             *records, rest = (rest + data).split(b"\0")
             yield from records
+            if len(rest) > _MAX_RECORD:
+                raise ListingError("a record is too long: end each with a NUL byte")
         if rest:
             raise ListingError("the list is cut off: it does not end with a NUL byte")
 
@@ -68,13 +75,15 @@ class Listing:
         match = _RECORD.fullmatch(record)
         if not match:
             raise ValueError("unexpected format")
-        kind, *_, path = match.groups()
+        kind, *_, user, path = match.groups()
         seconds, fraction = int(match[4]), match[5] or b""
         nanoseconds = int(fraction[:9].ljust(9, b"0"))
         sign = -1 if match[4].startswith(b"-") else 1
         mtime_ns = seconds * 10**9 + sign * nanoseconds
         size, blocks = int(match[2]), int(match[3])
         uid, gid, device, inode, nlink = (int(match[i]) for i in range(6, 11))
+        if uid not in self.owners and user != match[6]:  # find falls back to the ID.
+            self.owners[uid] = user.decode("utf-8", "replace")
 
         if not self._directories:
             if kind != b"d":

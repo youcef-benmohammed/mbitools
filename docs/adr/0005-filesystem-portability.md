@@ -27,7 +27,8 @@ A source must follow this contract:
 3. Names are the exact bytes used by the filesystem.
 4. Sizes are in bytes. `allocated` is what the filesystem reports as used.
 5. Hard links share `device` and `inode`, and have `nlink` greater than 1.
-6. Everything that is skipped or fails is reported as an `Omission`.
+6. Owner names come from the machine where the metadata was read.
+7. Everything that is skipped or fails is reported as an `Omission`.
 
 ## Consequences
 
