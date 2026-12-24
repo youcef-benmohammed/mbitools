@@ -1,5 +1,6 @@
 """Shared access to a snapshot for every kind of analysis."""
 
+import os
 import secrets
 import sqlite3
 from array import array
@@ -30,16 +31,21 @@ class Usage:
         self.allocated_bytes += allocated
 
 
+def new_key() -> bytes:
+    """Return a key for anonymous names. Nobody can guess names without it."""
+    return secrets.token_bytes(16)
+
+
 class Paths:
     """Build full paths from directory identifiers.
 
-    When ``anonymous``, every name below the root is replaced by a code. A name keeps
-    its code within one run, and file types stay visible.
+    With a ``key``, every name below the root is replaced by a code. The same key gives
+    the same codes, and file types stay visible.
     """
 
-    def __init__(self, db: sqlite3.Connection, *, anonymous: bool = False) -> None:
+    def __init__(self, db: sqlite3.Connection, *, key: bytes | None = None) -> None:
         self._db = db
-        self._key = secrets.token_bytes(16) if anonymous else None
+        self._key = key
         self.directory = lru_cache(maxsize=100_000)(self._directory)
 
     def _directory(self, id: int) -> bytes:
@@ -76,6 +82,7 @@ class Link:
     path: bytes
     directory_id: int
     name: bytes
+    kind: str
     uid: int
     size: int
     allocated: int
@@ -151,14 +158,22 @@ class Directories:
 class View:
     """A snapshot with the calculations that several analyses need."""
 
-    def __init__(self, db: sqlite3.Connection, *, anonymous: bool = False) -> None:
+    def __init__(
+        self,
+        db: sqlite3.Connection,
+        *,
+        anonymous: bool = False,
+        key: bytes | None = None,
+    ) -> None:
         check_structure(db)
         self.db = db
         self.anonymous = anonymous
         self.metadata = read_metadata(db)
+        self.paths = Paths(db, key=(key or new_key()) if anonymous else None)
+        # The directory record holds the exact bytes of the root.
+        self.metadata["root"] = os.fsdecode(self.paths.directory(ROOT_ID))
         if anonymous:
-            self.metadata.update(root="/ROOT", exclude=[], anonymous=True)
-        self.paths = Paths(db, anonymous=anonymous)
+            self.metadata.update(exclude=[], anonymous=True)
         self.links = _hard_links(db, self.paths)
         self.allocation_reported = _allocation_reported(db)
         self.directories = Directories(db, self.links)
@@ -191,8 +206,8 @@ def _hard_links(db: sqlite3.Connection, paths: Paths) -> list[Link]:
     real = Paths(db)
     first: dict[tuple[int, int], tuple[bytes, Link]] = {}
     rows = db.execute(
-        "SELECT device, inode, directory_id, name, uid, size, allocated, mtime_ns "
-        "FROM files WHERE nlink > 1"
+        "SELECT device, inode, directory_id, name, kind, uid, size, allocated, "
+        "mtime_ns FROM files WHERE nlink > 1"
     )
     for device, inode, directory_id, name, *values in rows:
         path = real.entry(directory_id, name)

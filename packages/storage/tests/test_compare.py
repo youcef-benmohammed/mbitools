@@ -13,7 +13,7 @@ from mbitools_storage.view import View
 def snapshot(tree: Path, name: str, **metadata: object) -> Path:
     path = tree.parent / name
     scanner = Scanner(bytes(tree), detect(bytes(tree)))
-    write_snapshot(path, scanner, lambda: {"root": "/data", **metadata})
+    write_snapshot(path, scanner, lambda: metadata)
     return path
 
 
@@ -64,5 +64,6 @@ def test_same_snapshot_has_no_changes(tree: Path) -> None:
 
 def test_warns_when_snapshots_are_not_comparable(tree: Path) -> None:
     before = snapshot(tree, "a", started_at="2026-02-01", exclude=["x"])
-    after = snapshot(tree, "b", started_at="2026-01-01", root="/other")
+    other = tree.rename(tree.parent / "other")
+    after = snapshot(other, "b", started_at="2026-01-01")
     assert len(comparison(before, after).warnings) == 3

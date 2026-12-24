@@ -5,6 +5,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 
 from mbitools_storage.filetypes import classify
+from mbitools_storage.residency import BLOCK
 from mbitools_storage.view import DAY_NS, UNKNOWN_TIME, Usage, View
 
 AGE_LIMITS = (
@@ -15,6 +16,7 @@ AGE_LIMITS = (
 )
 OLDEST = "over 2 years"
 UNKNOWN_AGE = "unknown"
+_OFFLINE_SIZE = 64 * 1024
 
 
 @dataclass(frozen=True, slots=True)
@@ -60,6 +62,7 @@ class Summary:
 
     metadata: dict[str, object]
     total: Usage
+    maybe_offline: Usage
     directory_count: int
     allocation_reported: bool
     omission_counts: dict[str, int]
@@ -82,6 +85,7 @@ def summarize(view: View, top: int = 20) -> Summary:
     return Summary(
         metadata=view.metadata,
         total=view.directories.usage(0),
+        maybe_offline=_maybe_offline(view),
         directory_count=len(view.directories),
         allocation_reported=view.allocation_reported,
         omission_counts={
@@ -96,6 +100,26 @@ def summarize(view: View, top: int = 20) -> Summary:
         ages=ages,
         owners=_owners(view),
     )
+
+
+def _maybe_offline(view: View) -> Usage:
+    """Usage of files that hold data but use at most one block, like files on tape.
+
+    Small files are left out, because some filesystems store them with the metadata.
+    """
+    if not view.allocation_reported:
+        return Usage()
+    links = [link for link in view.links if link.kind == "file"]
+    count, apparent, allocated = view.db.execute(
+        "SELECT COUNT(*), TOTAL(size), TOTAL(allocated) FROM files WHERE kind = 'file' "
+        "AND nlink <= 1 AND size >= ? AND allocated <= ?",
+        (_OFFLINE_SIZE, BLOCK),
+    ).fetchone()
+    usage = Usage(count, int(apparent), int(allocated))
+    for link in links:
+        if link.size >= _OFFLINE_SIZE and link.allocated <= BLOCK:
+            usage.add(1, link.size, link.allocated)
+    return usage
 
 
 def _by_size(item: tuple[int, PathUsage]) -> tuple[int, bytes]:
@@ -172,15 +196,18 @@ def _types_and_ages(view: View) -> tuple[list[LabelUsage], list[LabelUsage]]:
                 return label
         return OLDEST
 
+    def label_of(name: bytes, kind: str) -> str:
+        return classify(name).label if kind == "file" else "Symlink or special file"
+
     rows = view.db.execute(
         "SELECT name, kind, size, allocated, mtime_ns FROM files WHERE nlink <= 1"
     )
     for name, kind, size, allocated, mtime_ns in rows:
-        label = classify(name).label if kind == "file" else "Symlink or special file"
+        label = label_of(name, kind)
         types.setdefault(label, Usage()).add(1, size, allocated)
         ages[age(mtime_ns)].add(1, size, allocated)
     for link in view.links:
-        label = classify(link.name).label
+        label = label_of(link.name, link.kind)
         types.setdefault(label, Usage()).add(1, link.size, link.allocated)
         ages[age(link.mtime_ns)].add(1, link.size, link.allocated)
 

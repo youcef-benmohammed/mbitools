@@ -2,17 +2,17 @@
 
 Read-only analysis of scientific and HPC storage.
 
-> **Status: release candidate, not published.** The snapshot and output formats can
-> change before 1.0. It has not been tested on Lustre, GPFS or NFS
-> ([details](https://github.com/youcef-benmohammed/mbitools/blob/main/docs/filesystems.md)).
+It answers three questions: what uses the space, what is worth reviewing first, and
+what has grown since last time. It never deletes or changes your data.
+
+> **Status: beta.** Tested on common Linux filesystems, NFS and Lustre with HSM, in
+> virtual machines and not on a production cluster. GPFS is not tested
+> ([details](https://github.com/youcef-benmohammed/mbitools/blob/main/docs/storage/filesystems.md)).
 
 ## Install
 
-You need Linux and Python 3.11 or later. From a copy of the repository:
-
-```bash
-python -m pip install ./packages/storage
-```
+You need Linux and Python 3.11 or later. See
+[Installation](https://github.com/youcef-benmohammed/mbitools/blob/main/docs/storage/installation.md), also for clusters without internet access.
 
 ## Use
 
@@ -35,7 +35,7 @@ load the storage:
 
 **3. Confirm duplicates**, if you need to. This is the only command that reads file
 contents. If any data may be on tape,
-[read this first](https://github.com/youcef-benmohammed/mbitools/blob/main/docs/offline-files.md).
+[read this first](https://github.com/youcef-benmohammed/mbitools/blob/main/docs/storage/hsm-safety.md).
 
 ```bash
 mbi-storage duplicates project.sqlite --min-size 100M --max-read-rate 100M
@@ -46,7 +46,7 @@ left out. Files that changed since the scan are skipped. Two files are reported 
 duplicates only if their whole contents have the same SHA-256.
 
 Findings are suggestions, never proof that data is safe to delete.
-[How findings are made](https://github.com/youcef-benmohammed/mbitools/blob/main/docs/findings.md)
+[How findings are made](https://github.com/youcef-benmohammed/mbitools/blob/main/docs/storage/findings.md)
 explains each rule and its limits.
 
 Useful options:
@@ -60,57 +60,17 @@ Useful options:
 
 ## On shared storage
 
-Scanning requests the metadata of every file, which can slow storage for everyone.
-Ask your administrators before scanning millions of files, and run the scan as a
-job rather than on a login node.
-
-- `--max-rate N` limits metadata operations per second.
-- `--threads N` sets how many directories are read at once (default: 4). Use
-  `--threads 1` on a local disk, where it can be several times faster. For shared
-  storage, [measure it](https://github.com/youcef-benmohammed/mbitools/blob/main/docs/performance.md).
-- `--exclude PATTERN` skips files and directories by name.
-
-For example, with Slurm:
+Scanning requests the metadata of every file, which can slow storage for everyone. Ask
+your administrators before scanning millions of files, use a job instead of a login
+node, and set a limit:
 
 ```bash
-sbatch --cpus-per-task=2 --mem=2G --wrap \
-  "mbi-storage scan /data/project -o $HOME/project.sqlite --max-rate 1000"
+mbi-storage scan /data/project -o project.sqlite --max-rate 1000
 ```
 
-Storage itself does not depend on Slurm.
-
-If your administrators can list the files for you, no scan is needed. Create the list
-with GNU find, using an absolute path:
-
-```bash
-find /data/project -xdev -printf '%y %s %b %T@ %U %G %D %i %n %u %p\0' > project.list
-```
-
-```bash
-mbi-storage import project.list -o project.sqlite
-```
-
-## Exit status
-
-| Status | Meaning |
-|---|---|
-| 0 | Success |
-| 1 | Failure |
-| 2 | Invalid command |
-| 3 | Finished, but some items could not be read, or `duplicates` stopped reading some files after a possible recall |
-| 130 | Interrupted |
-
-## Incomplete scans
-
-- **Some items could not be read** (status 3): the snapshot is usable, but totals are
-  too low. Results carry a warning, and `summary` lists items under "Not included".
-  Directories that were only partly read are never called inactive.
-- **The scan was interrupted or failed** (status 1 or 130): the snapshot is marked as
-  incomplete and every command refuses it. Remove it and scan again. A scan cannot be
-  resumed.
-- **Files changed during the scan**: a scan is not instantaneous, so totals can be
-  slightly inconsistent.
-- **Other filesystems and mounts** are not entered. Scan them separately.
+On a local disk, `--threads 1` is several times faster.
+[HPC deployment](https://github.com/youcef-benmohammed/mbitools/blob/main/docs/storage/hpc-deployment.md) has a Slurm script, and shows how to use a list
+made by GNU find instead of a scan.
 
 ## Safety
 
@@ -123,6 +83,17 @@ mbi-storage import project.list -o project.sqlite
 - Reading directories or files that you do not own can update their access time.
 - Snapshots and reports contain paths and user names, which can be sensitive. Only
   you can read these files by default. Anything you share from them can reveal names.
+
+## Documentation
+
+[User guide](https://github.com/youcef-benmohammed/mbitools/blob/main/docs/storage/user-guide.md) ·
+[Commands](https://github.com/youcef-benmohammed/mbitools/blob/main/docs/storage/cli.md) ·
+[HPC deployment](https://github.com/youcef-benmohammed/mbitools/blob/main/docs/storage/hpc-deployment.md) ·
+[HSM safety](https://github.com/youcef-benmohammed/mbitools/blob/main/docs/storage/hsm-safety.md) ·
+[Performance](https://github.com/youcef-benmohammed/mbitools/blob/main/docs/storage/performance.md) ·
+[Troubleshooting](https://github.com/youcef-benmohammed/mbitools/blob/main/docs/storage/troubleshooting.md) ·
+[Known limitations](https://github.com/youcef-benmohammed/mbitools/blob/main/docs/storage/limitations.md) ·
+[API](https://github.com/youcef-benmohammed/mbitools/blob/main/docs/storage/api.md)
 
 ## License
 

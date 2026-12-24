@@ -63,6 +63,9 @@ th { color:var(--ink2); font-weight:500; white-space:nowrap; }
 {% for warning in warnings %}
 <p class="note"><strong>Warning:</strong> {{ warning }}</p>
 {% endfor %}
+{% if offline %}
+<p class="note">{{ offline }}.</p>
+{% endif %}
 <section>
 <dl>
 <div><dt>Allocated</dt><dd>{{ summary.total.allocated_bytes|size }}</dd></div>

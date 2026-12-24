@@ -174,6 +174,8 @@ class _Reader:
                 self._notice_recall(before, descriptor)
                 digest.update(data)
                 total += len(data)
+                if total > file.size:
+                    break  # Still being written, so do not follow the writer.
             changed = os.fstat(descriptor).st_mtime_ns != file.mtime_ns
         except OSError as error:
             raise _Skipped(error.strerror or "cannot be read") from error

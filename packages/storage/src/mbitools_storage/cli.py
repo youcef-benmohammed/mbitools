@@ -3,12 +3,15 @@
 import argparse
 import os
 import re
+import signal
 import sqlite3
 import sys
+import threading
 import time
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from contextlib import closing, contextmanager, suppress
 from datetime import UTC, datetime
+from io import TextIOWrapper
 from itertools import chain
 from os.path import samestat
 from pathlib import Path
@@ -49,12 +52,13 @@ from mbitools_storage.snapshot import (
     write_snapshot,
 )
 from mbitools_storage.summary import summarize
-from mbitools_storage.view import Paths, View
+from mbitools_storage.view import Paths, View, new_key
 
 EXIT_OK = 0
 EXIT_FAILURE = 1
 EXIT_INCOMPLETE = 3  # Finished, but some items could not be read.
 EXIT_INTERRUPTED = 130
+EXIT_TERMINATED = 143
 
 _SUMMARY_FORMATS = {"text": summary_text, "json": summary_json, "tsv": summary_tsv}
 _FINDINGS_FORMATS = {"text": findings_text, "json": findings_json, "tsv": findings_tsv}
@@ -65,6 +69,10 @@ _DUPLICATES_FORMATS = {
 }
 _COMPARE_FORMATS = {"text": compare_text, "json": compare_json, "tsv": compare_tsv}
 _SIZE_UNITS = {"": 1, "K": 1024, "M": 1024**2, "G": 1024**3, "T": 1024**4}
+
+
+class _Terminated(KeyboardInterrupt):
+    """The process was asked to stop, for example by a batch system."""
 
 
 class _UserError(Exception):
@@ -89,10 +97,15 @@ def main(argv: Sequence[str] | None = None) -> int:
         parser.print_help()
         return EXIT_OK
     run: Callable[[argparse.Namespace], int] = arguments.run
+    _prepare_streams(getattr(arguments, "format", "text"))
     try:
-        status = run(arguments)
+        with _termination_reported():
+            status = run(arguments)
         sys.stdout.flush()
         return status
+    except _Terminated:
+        _message("terminated")
+        return EXIT_TERMINATED
     except KeyboardInterrupt:
         _message("interrupted")
         return EXIT_INTERRUPTED
@@ -101,8 +114,42 @@ def main(argv: Sequence[str] | None = None) -> int:
         os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
         return EXIT_FAILURE
     except _EXPECTED_ERRORS as error:
-        _message(f"error: {error}")
+        _message(f"error: {_describe(error)}")
         return EXIT_FAILURE
+
+
+def _describe(error: Exception) -> str:
+    if isinstance(error, OSError) and error.strerror:
+        if not isinstance(error.filename, str | bytes):
+            return error.strerror
+        return f"{error.strerror}: {printable(os.fsencode(error.filename))}"
+    return str(error)
+
+
+def _prepare_streams(output_format: str) -> None:
+    """Make sure that every name can be printed, whatever the locale."""
+    for stream in (sys.stdout, sys.stderr):
+        if isinstance(stream, TextIOWrapper):
+            stream.reconfigure(errors="backslashreplace")
+    if output_format != "text" and isinstance(sys.stdout, TextIOWrapper):
+        sys.stdout.reconfigure(encoding="utf-8")
+
+
+@contextmanager
+def _termination_reported() -> Iterator[None]:
+    """Turn SIGTERM into an exception, so that the user learns what is incomplete."""
+
+    def stop(number: int, frame: object) -> None:
+        raise _Terminated
+
+    if threading.current_thread() is not threading.main_thread():
+        yield
+        return
+    previous = signal.signal(signal.SIGTERM, stop)
+    try:
+        yield
+    finally:
+        signal.signal(signal.SIGTERM, previous)
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -155,7 +202,15 @@ def _parser() -> argparse.ArgumentParser:
 
     scan.set_defaults(run=_scan)
 
-    snapshot = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
+    privacy = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
+    privacy.add_argument(
+        "--anonymous",
+        action="store_true",
+        help="replace path and user names with codes",
+    )
+    snapshot = argparse.ArgumentParser(
+        add_help=False, allow_abbrev=False, parents=[privacy]
+    )
     snapshot.add_argument("snapshot", type=Path, help="snapshot to read")
     snapshot.add_argument(
         "--top",
@@ -163,11 +218,6 @@ def _parser() -> argparse.ArgumentParser:
         default=20,
         metavar="N",
         help="number of paths to list per section (default: %(default)s)",
-    )
-    snapshot.add_argument(
-        "--anonymous",
-        action="store_true",
-        help="replace path and user names with codes",
     )
     formats = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
     formats.add_argument(
@@ -261,8 +311,10 @@ def _parser() -> argparse.ArgumentParser:
 
     comparison = commands.add_parser(
         "compare",
-        parents=[formats],
+        parents=[privacy, formats],
         help="show what changed between two snapshots",
+        description="Show which directories grew or shrank between two snapshots of "
+        "the same directory.",
         allow_abbrev=False,
     )
     comparison.add_argument("before", type=Path, help="older snapshot")
@@ -285,9 +337,10 @@ def _parser() -> argparse.ArgumentParser:
     importer = commands.add_parser(
         "import",
         help="create a snapshot from a list made by GNU find",
-        description="Create a snapshot from a list, for example one made by an "
-        "administrator. Create the list with: find /absolute/path -xdev "
-        f"-printf '{FIND_FORMAT.replace('%', '%%')}'",
+        description="Create a snapshot from a list, for example one made by an\n"
+        "administrator with this command and an absolute path:\n\n"
+        f"  find /data/project -xdev -printf '{FIND_FORMAT}' > project.list",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
         allow_abbrev=False,
     )
     importer.add_argument("list", help="list to read, or - for standard input")
@@ -302,7 +355,10 @@ def _size(text: str) -> int:
     match = re.fullmatch(r"(\d+)([KMGT]?)", text.upper())
     if not match:
         raise argparse.ArgumentTypeError("must be a size such as 500M or 2G")
-    return int(match[1]) * _SIZE_UNITS[match[2]]
+    value = int(match[1]) * _SIZE_UNITS[match[2]]
+    if value >= 2**63:
+        raise argparse.ArgumentTypeError("is too large")
+    return value
 
 
 def _positive(text: str) -> int:
@@ -312,6 +368,8 @@ def _positive(text: str) -> int:
         value = 0
     if value < 1:
         raise argparse.ArgumentTypeError("must be a whole number greater than 0")
+    if value > 10**9:
+        raise argparse.ArgumentTypeError("must be at most 1000000000")
     return value
 
 
@@ -336,14 +394,18 @@ def _message(text: str) -> None:
 def _new_file(output: Path, root: Path) -> Path:
     """Return the full path of a file to create, which must be outside ``root``."""
     output = output.parent.resolve(strict=True) / output.name
-    # Compare identities as well as names, to recognise bind mounts.
     inside = output.is_relative_to(root)
     # The root of a snapshot may be missing here, or not accessible to this user.
     with suppress(OSError):
         identity = root.stat()
+        # Compare identities as well as names, to recognise bind mounts.
         inside |= any(samestat(parent.stat(), identity) for parent in output.parents)
+        # Other filesystems below the root are not scanned, so they can be used.
+        inside &= output.parent.stat().st_dev == identity.st_dev
     if inside:
-        raise _UserError("the output must be outside the scanned directory")
+        raise _UserError(
+            "the output must be outside the scanned directory, or on another filesystem"
+        )
     return output
 
 
@@ -397,7 +459,17 @@ def _import_stream(stream: BinaryIO, started: str, output: Path) -> int:
         "filesystem_type": None,
         "exclude": [],
     }
-    return _record(output, chain([first], batches), metadata, listing.owners.get)
+    return _record(
+        output,
+        chain([first], batches),
+        {**metadata, "finished_at": started},
+        listing.owners.get,
+    )
+
+
+def _exists(output: Path) -> _UserError:
+    path = printable(os.fsencode(output))
+    return _UserError(f"the output already exists and is never replaced: {path}")
 
 
 def _record(
@@ -409,13 +481,16 @@ def _record(
     progress = _Progress(source)
     try:
         write_snapshot(
-            output, progress, lambda: {**metadata, "finished_at": _now()}, owner_name
+            output, progress, lambda: {"finished_at": _now(), **metadata}, owner_name
         )
     except FileExistsError:
-        raise _UserError("the output already exists and is never replaced") from None
+        raise _exists(output) from None
     except BaseException:
         if output.exists():
-            _message("the snapshot is incomplete and cannot be used")
+            _message(
+                "the snapshot is incomplete and cannot be used: remove it before you "
+                "try again"
+            )
         raise
     _message(f"recorded {progress.entries:,} entries")
     if progress.errors:
@@ -467,9 +542,13 @@ def _report(arguments: argparse.Namespace) -> int:
     try:
         descriptor = os.open(output, flags, 0o600)
     except FileExistsError:
-        raise _UserError("the output already exists and is never replaced") from None
-    with os.fdopen(descriptor, "w", encoding="utf-8") as file:
-        file.write(page)
+        raise _exists(output) from None
+    try:
+        with os.fdopen(descriptor, "w", encoding="utf-8") as file:
+            file.write(page)
+    except BaseException:
+        _message("the report is incomplete: remove it before you try again")
+        raise
     return EXIT_OK
 
 
@@ -493,15 +572,25 @@ def _compare(arguments: argparse.Namespace) -> int:
         closing(open_snapshot(arguments.before)) as before,
         closing(open_snapshot(arguments.after)) as after,
     ):
+        key = new_key()  # The same name needs the same code in both snapshots.
         result = compare(
-            View(before), View(after), depth=arguments.depth, top=arguments.top
+            View(before, anonymous=arguments.anonymous, key=key),
+            View(after, anonymous=arguments.anonymous, key=key),
+            depth=arguments.depth,
+            top=arguments.top,
         )
+    if arguments.format == "tsv":  # Its rows have no place for them.
+        for warning in result.warnings:
+            _message(f"warning: {warning}")
     print(_COMPARE_FORMATS[arguments.format](result))
     return EXIT_OK
 
 
 def _now() -> str:
     return datetime.now(UTC).isoformat(timespec="seconds")
+
+
+_LOG_INTERVAL = 60.0  # Seconds.
 
 
 class _Progress:
@@ -514,15 +603,19 @@ class _Progress:
 
     def __iter__(self) -> Iterator[Batch]:
         interactive = sys.stderr.isatty()
+        # A log file, such as that of a batch job, needs fewer lines.
+        interval = 1 if interactive else _LOG_INTERVAL
         shown = time.monotonic()
         for batch in self._source:
             self.entries += len(batch.directories) + len(batch.files)
             self.errors += sum(o.reason == "error" for o in batch.omissions)
-            if interactive and time.monotonic() - shown >= 1:
+            if time.monotonic() - shown >= interval:
                 shown = time.monotonic()
-                print(
-                    f"\r{self.entries:,} entries", end="", file=sys.stderr, flush=True
-                )
+                text = f"{self.entries:,} entries"
+                if interactive:
+                    print(f"\r{text}", end="", file=sys.stderr, flush=True)
+                else:
+                    _message(f"{text} so far")
             yield batch
         if interactive:
             print("\r", end="", file=sys.stderr)

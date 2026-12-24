@@ -1,7 +1,6 @@
 # Security policy
 
-No version has been released yet. Until 1.0, only the latest release will
-receive fixes.
+Until 1.0, only the latest version receives fixes.
 
 ## Reporting a vulnerability
 

@@ -60,5 +60,5 @@ added. Otherwise pull requests wait for a check that never runs.
 | `code-analysis` | Pull requests, `main`, weekly | Security analysis of the Python code and workflows, with CodeQL |
 | Dependabot | Weekly | Update pull requests, at least 7 days after a release |
 
-Before a first release on PyPI, use trusted publishing instead of a stored token, with
-a GitHub environment that requires your approval.
+Packages are published with trusted publishing and your approval, without a stored
+token. See [Releasing](releasing.md).

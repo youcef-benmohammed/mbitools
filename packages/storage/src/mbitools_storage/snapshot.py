@@ -178,10 +178,11 @@ def write_snapshot(
 def open_snapshot(path: Path) -> sqlite3.Connection:
     """Open a complete snapshot for reading."""
     if not path.is_file():
-        raise SnapshotError("no such file")
+        raise SnapshotError("the snapshot does not exist or is not a file")
     db = sqlite3.connect(_uri(path, "mode=ro&immutable=1"), uri=True)
     try:
         db.execute("PRAGMA temp_store = MEMORY")
+        db.execute("PRAGMA trusted_schema = OFF")  # It may come from someone else.
         if db.execute("PRAGMA application_id").fetchone()[0] != _APPLICATION_ID:
             raise SnapshotError("not an MBITools Storage snapshot")
         version = db.execute("PRAGMA user_version").fetchone()[0]
@@ -191,8 +192,11 @@ def open_snapshot(path: Path) -> sqlite3.Connection:
                 f"(expected {SCHEMA_VERSION})"
             )
         if "complete" not in read_metadata(db):
-            raise SnapshotError("the scan did not finish, so its totals are unusable")
-    except sqlite3.DatabaseError as error:
+            raise SnapshotError(
+                "the scan did not finish, so its totals are unusable; remove this "
+                "snapshot and scan again"
+            )
+    except (sqlite3.DatabaseError, ValueError) as error:
         db.close()
         raise SnapshotError(f"cannot read snapshot: {error}") from error
     except SnapshotError:
@@ -207,7 +211,27 @@ def read_metadata(db: sqlite3.Connection) -> dict[str, object]:
 
 
 def check_structure(db: sqlite3.Connection) -> None:
-    """Reject a damaged or crafted directory tree before it is analysed."""
+    """Reject damaged or crafted contents before they are analysed."""
+    wrong_values = """
+        SELECT EXISTS (
+            SELECT 1 FROM files
+            WHERE typeof(name) <> 'blob' OR kind NOT IN ('file', 'symlink', 'other')
+            OR typeof(size) <> 'integer' OR size < 0
+            OR typeof(allocated) <> 'integer' OR allocated < 0
+            OR typeof(mtime_ns) NOT IN ('integer', 'null')
+            OR typeof(uid) <> 'integer' OR typeof(nlink) <> 'integer'
+            OR typeof(device) <> 'integer' OR typeof(inode) <> 'integer'
+        ) OR EXISTS (
+            SELECT 1 FROM directories
+            WHERE typeof(name) <> 'blob' OR typeof(uid) <> 'integer'
+            OR typeof(allocated) <> 'integer' OR allocated < 0
+        ) OR EXISTS (
+            SELECT 1 FROM omissions WHERE typeof(name) NOT IN ('blob', 'null')
+            OR reason NOT IN ('error', 'boundary', 'excluded')
+        ) OR EXISTS (SELECT 1 FROM owners WHERE typeof(uid) <> 'integer')
+    """
+    if db.execute(wrong_values).fetchone()[0]:
+        raise SnapshotError("the snapshot is damaged: it holds invalid values")
     invalid = """
         SELECT EXISTS (
             SELECT 1 FROM directories AS child

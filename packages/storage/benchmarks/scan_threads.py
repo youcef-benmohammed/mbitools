@@ -2,7 +2,7 @@
 
 Create synthetic trees on one computer, then scan them on another that has never
 read them. Every scan reads a different tree, so no result benefits from metadata
-that an earlier scan left in the client's cache. See docs/performance.md.
+that an earlier scan left in the client's cache. See docs/storage/performance.md.
 """
 
 import argparse

@@ -9,6 +9,7 @@ from mbitools_storage.output import (
     clean,
     date_text,
     human_size,
+    offline_text,
     printable,
     warnings,
 )
@@ -56,6 +57,7 @@ def to_html(root: bytes, summary: Summary, findings: Findings) -> str:
         scan_version=clean(metadata.get("tool_version")),
         warnings=warnings(summary),
         notice=" ".join(FINDINGS_NOTICE),
+        offline=offline_text(summary) if summary.maybe_offline.files else "",
         categories=CATEGORIES,
         summary=summary,
         findings=findings,

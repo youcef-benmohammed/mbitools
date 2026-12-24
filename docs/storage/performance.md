@@ -13,16 +13,57 @@ users. **A faster setting is not always an acceptable one.**
 | `duplicates --max-read-rate SIZE` | At most this many bytes read per second. It always reads one file at a time |
 | `import` | No scan at all, if administrators provide a list |
 
-There is no best number that suits every system. Known measurements, all on one
-computer with 4 CPU cores and a local disk (610,000 entries, 130,000 directories):
+The default of four threads is a compromise that is supported by the measurements
+below, not the best number for every system.
 
-| Threads | Time |
-|---|---|
-| 1 | 5 s |
-| 4 | 40 s |
+## Measurements
 
-**No measurement on Lustre, GPFS or NFS exists yet.** With a simulated delay of 2 ms for
-each directory, 4 threads needed 1.5 s and 16 threads 0.8 s for the same small tree.
+All on one virtual computer with 4 CPU cores and a local disk.
+
+### Threads
+
+Entries read per second, from 4,101 entries in memory, with a delay added for each
+file to imitate shared storage:
+
+| Delay per file | 1 thread | 2 | **4** | 8 | 16 |
+|---|---|---|---|---|---|
+| None | **165,000** | 47,000 | 51,000 | 28,000 | 48,000 |
+| 0.1 ms | 5,800 | 10,700 | **19,500** | 16,300 | 14,100 |
+| 0.5 ms | 1,600 | 3,200 | 6,200 | 11,400 | **14,400** |
+| 2 ms | 480 | 950 | 1,900 | 3,600 | **6,600** |
+
+- On a local disk, use `--threads 1`. Python runs one thread at a time, and switching
+  between them costs more than it saves. With 610,000 entries on disk, one thread
+  needed 5 s and four needed 40 s.
+- With slow answers, more threads are faster, but each one adds load for everybody.
+
+**No speed was measured on a real Lustre, GPFS or NFS service.** Lustre and NFS were
+[tested for correct results](validation.md#results) in an emulated computer, whose
+speed means nothing.
+
+### Memory
+
+| Command | 2,000,000 entries | |
+|---|---|---|
+| `import` | 17 s | 126 MB |
+| `summary` | 15 s | 122 MB |
+| `findings`, no copies found | 14 s | 34 MB |
+| `findings`, every file has the name and size of another | 25 s | 926 MB |
+| `report` | 25 s | 123 MB |
+| `compare` | 3 s | 44 MB |
+
+`summary`, `findings` and `report` ran at the same time. The snapshot used 118 MB. The
+memory for `findings` depends mostly on the number of files that share a name and size
+with another: allow 0.5 GB for each million. A larger `--min-size` reduces it.
+
+### Reading for duplicates
+
+Two files of 1 GB were compared in 2.1 s with 33 MB of memory, from a local disk.
+
+### Interrupted scans
+
+A scan cannot be resumed. A tree changes in the meantime, and joining two halves would
+give totals that were never true. Scan large trees project by project instead.
 
 ## Benchmark your storage
 
