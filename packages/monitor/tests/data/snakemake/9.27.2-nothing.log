@@ -1,0 +1,21 @@
+
+SNAKEMAKE
+=========
+  Date: 2026-12-25 13:59:41
+  Workflow ID: e24ae6eb-6624-4b02-97c4-4ccf328a0363
+  Platform: Linux-x86_64-with-glibc2.39
+  Host: vm
+  User: alice
+  Snakemake version: 9.27.2
+  Python version: 3.12.3 (main, Dec 15 2026, 18:28:39) [GCC 13.3.0]
+  Command: /srv/lab/sm9.27.2/lib/python3.12/site-packages/snakemake/__main__.py -j4 --executor slurm --default-resources slurm_partition=main slurm_account=lab
+  Snakefile: /home/alice/w9/Snakefile
+  Base directory: /home/alice/w9
+  Run directory: /home/alice/w9
+  Working directory: /home/alice/w9
+  Config file(s): []
+  Config MD5: 99914b932bd37a50b983c5e7c90ae93b
+
+Building DAG of jobs...
+SLURM run ID: 814bd13c-6451-4d27-9112-66d9e865bd3d
+Nothing to be done (all requested files are present and up to date).

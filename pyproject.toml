@@ -36,10 +36,23 @@ select = ["E", "F", "W", "I", "B", "UP", "S", "RUF", "TID251"]
 [tool.mypy]
 strict = true
 python_version = "3.11"
-files = ["packages/storage/src", "packages/storage/tests"]
+files = [
+  "packages/storage/src",
+  "packages/storage/tests",
+  "packages/monitor/src",
+  "packages/monitor/tests",
+]
+# Both applications have a conftest.py, so modules need their full names.
+explicit_package_bases = true
+mypy_path = [
+  "packages/storage/src",
+  "packages/storage/tests",
+  "packages/monitor/src",
+  "packages/monitor/tests/support",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["packages"]
-pythonpath = ["packages/storage/tests"]
+pythonpath = ["packages/storage/tests", "packages/monitor/tests/support"]
 addopts = ["--import-mode=importlib", "--strict-markers", "--strict-config"]
 filterwarnings = ["error"]

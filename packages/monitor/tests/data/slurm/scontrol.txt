@@ -1,0 +1,7 @@
+AccountingStorageType   = accounting_storage/slurmdbd
+ClusterName             = validation
+JobAcctGatherFrequency  = 2
+JobAcctGatherType       = jobacct_gather/cgroup
+JobAcctGatherParams     = (null)
+SelectType              = select/cons_tres
+SLURM_VERSION           = 23.11.4

@@ -13,5 +13,6 @@ decision, add a new record that supersedes the old one.
 | [0006: Only one command reads file contents, on request](0006-duplicates-read-contents-on-request.md) | Accepted |
 | [0007: Doubt counts against reading a file](0007-read-only-files-that-are-on-disk.md) | Accepted |
 | [0008: Four threads until shared storage is measured](0008-conservative-concurrency.md) | Accepted |
+| [0009: Monitor observes and never acts](0009-monitor-observes-and-never-acts.md) | Accepted |
 
 New records use these headings: Status, Context, Decision, Consequences.

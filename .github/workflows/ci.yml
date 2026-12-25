@@ -54,6 +54,7 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - run: uv build --package mbitools-storage
+      - run: uv build --package mbitools-monitor -o dist-monitor
       - name: Install the wheel in a clean environment
         run: |
           uv venv "$RUNNER_TEMP/clean"
@@ -72,3 +73,16 @@ jobs:
           mbi-storage report s.sqlite -o report.html
           grep -q "Data to review" report.html
           python "$GITHUB_WORKSPACE/packages/storage/validation/validate.py" basic validation
+      - name: Install and use Monitor alone
+        run: |
+          uv venv "$RUNNER_TEMP/monitor"
+          uv pip install --python "$RUNNER_TEMP/monitor" dist-monitor/*.tar.gz
+          uv pip install --python "$RUNNER_TEMP/monitor" --reinstall dist-monitor/*.whl
+          test "$(uv pip list --python "$RUNNER_TEMP/monitor" --format freeze | wc -l)" = 1
+          PATH="$RUNNER_TEMP/monitor/bin:$PATH"
+          mbi-monitor --version
+          mkdir -p run/.snakemake/log
+          cp packages/monitor/tests/data/snakemake/9.27.2-failed.log \
+            run/.snakemake/log/2026-12-25T135533.430790.snakemake.log
+          mbi-monitor --workflows run
+          grep -q "Workflow steps failed" ~/mbi-monitor/dashboard.html

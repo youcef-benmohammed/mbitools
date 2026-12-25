@@ -1,0 +1,13 @@
+66alicecpu=2,mem=700M,node=1,billing=2/home/alice/live/.snakemake/slurm_logs/rule_align/s2/%j.log/home/alice/live/.snakemake/slurm_logs/rule_align/s2/%j.log
+65alicecpu=2,mem=700M,node=1,billing=2/home/alice/live/.snakemake/slurm_logs/rule_align/s3/%j.log/home/alice/live/.snakemake/slurm_logs/rule_align/s3/%j.log
+64alicecpu=1,mem=700M,node=1,billing=1/home/alice/live/.snakemake/slurm_logs/rule_trim/s1/%j.log/home/alice/live/.snakemake/slurm_logs/rule_trim/s1/%j.log
+62alicecpu=1,mem=700M,node=1,billing=1/home/alice/live/.snakemake/slurm_logs/rule_trim/s3/%j.log/home/alice/live/.snakemake/slurm_logs/rule_trim/s3/%j.log
+63alicecpu=1,mem=700M,node=1,billing=1/home/alice/live/.snakemake/slurm_logs/rule_trim/s2/%j.log/home/alice/live/.snakemake/slurm_logs/rule_trim/s2/%j.log
+68alicecpu=1,mem=150M,node=1,billing=1/home/alice/livenf/work/69/bd0a9bf8b257bcd5dca2a127f98d71/.command.log/home/alice/livenf/work/69/bd0a9bf8b257bcd5dca2a127f98d71/.command.log
+72alicecpu=1,mem=8000M,node=1,billing=1/home/alice/proj/slurm-72.out/home/alice/proj/slurm-72.out
+71alicecpu=1,mem=50M,node=1,billing=1/home/alice/proj/arr-%A_%a.txt/home/alice/proj/arr-%A_%a.txt
+70alicecpu=1,mem=150M,node=1,billing=1/home/alice/livenf/work/58/f3f5700d8b7ca717c84288b98075c5/.command.log/home/alice/livenf/work/58/f3f5700d8b7ca717c84288b98075c5/.command.log
+69alicecpu=1,mem=150M,node=1,billing=1/home/alice/livenf/work/10/6cbcca11b5f60154da7206a4e78145/.command.log/home/alice/livenf/work/10/6cbcca11b5f60154da7206a4e78145/.command.log
+60alicecpu=1,mem=8000M,node=1,billing=1/home/alice/proj/slurm-60.out/home/alice/proj/slurm-60.out
+67alicecpu=2,mem=700M,node=1,billing=2/home/alice/live/.snakemake/slurm_logs/rule_align/s1/%j.log/home/alice/live/.snakemake/slurm_logs/rule_align/s1/%j.log
+59alicecpu=2,mem=100M,node=1,billing=2/home/alice/proj/slurm-59.out/home/alice/proj/slurm-59.out

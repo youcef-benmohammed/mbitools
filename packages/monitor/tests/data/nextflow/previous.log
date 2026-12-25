@@ -1,0 +1,112 @@
+Dec-25 13:54:20.849 [main] DEBUG nextflow.cli.Launcher - $> nextflow run /srv/lab/main.nf --token SECRETTOKEN -with-trace
+Dec-25 13:54:20.957 [main] DEBUG nextflow.cli.CmdRun - N E X T F L O W  ~  version 25.10.2
+Dec-25 13:54:21.021 [main] DEBUG nextflow.plugin.PluginsFacade - Setting up plugin manager > mode=prod; embedded=false; plugins-dir=/home/alice/.nxf/plugins; core-plugins: nf-amazon@3.4.2,nf-azure@1.20.2,nf-cloudcache@0.5.0,nf-codecommit@0.5.0,nf-console@1.3.0,nf-google@1.23.3,nf-k8s@1.2.2,nf-tower@1.17.3,nf-wave@1.16.1
+Dec-25 13:54:21.069 [main] INFO  o.pf4j.DefaultPluginStatusProvider - Enabled plugins: []
+Dec-25 13:54:21.069 [main] INFO  o.pf4j.DefaultPluginStatusProvider - Disabled plugins: []
+Dec-25 13:54:21.072 [main] INFO  org.pf4j.DefaultPluginManager - PF4J version 3.12.0 in 'deployment' mode
+Dec-25 13:54:21.125 [main] INFO  org.pf4j.AbstractPluginManager - No plugins
+Dec-25 13:54:21.205 [main] DEBUG nextflow.config.ConfigBuilder - Found config local: /home/alice/nf/nextflow.config
+Dec-25 13:54:21.207 [main] DEBUG nextflow.config.ConfigBuilder - Parsing config file: /home/alice/nf/nextflow.config
+Dec-25 13:54:21.289 [main] DEBUG nextflow.config.ConfigBuilder - Applying config profile: `standard`
+Dec-25 13:54:22.024 [main] DEBUG nextflow.plugin.PluginsFacade - Plugins default=[]
+Dec-25 13:54:22.026 [main] DEBUG nextflow.plugin.PluginsFacade - Plugins resolved requirement=[]
+Dec-25 13:54:22.050 [main] DEBUG n.secret.LocalSecretsProvider - Secrets store: /home/alice/.nxf/secrets/store.json
+Dec-25 13:54:22.055 [main] DEBUG nextflow.secret.SecretsLoader - Discovered secrets providers: [nextflow.secret.LocalSecretsProvider@26350ea2] - activable => nextflow.secret.LocalSecretsProvider@26350ea2
+Dec-25 13:54:22.059 [main] DEBUG nextflow.cli.CmdRun - Applied DSL=2 by global default
+Dec-25 13:54:22.074 [main] DEBUG nextflow.cli.CmdRun - Launching `/srv/lab/main.nf` [focused_fermat] DSL2 - revision: 68e5903eb4
+Dec-25 13:54:22.126 [main] DEBUG nextflow.Session - Session UUID: d0af9cf3-93cb-4bf3-9527-1ed955d25163
+Dec-25 13:54:22.127 [main] DEBUG nextflow.Session - Run name: focused_fermat
+Dec-25 13:54:22.127 [main] DEBUG nextflow.Session - Executor pool size: 4
+Dec-25 13:54:22.137 [main] DEBUG nextflow.file.FilePorter - File porter settings maxRetries=3; maxTransfers=50; pollTimeout=null
+Dec-25 13:54:22.144 [main] DEBUG nextflow.util.ThreadPoolBuilder - Creating thread pool 'FileTransfer' minSize=10; maxSize=12; workQueue=LinkedBlockingQueue[-1]; allowCoreThreadTimeout=false
+Dec-25 13:54:22.176 [main] DEBUG nextflow.cli.CmdRun - 
+  Version: 25.10.2 build 10555
+  Created: 28-11-2025 19:24 UTC 
+  System: Linux 6.8
+  Runtime: Groovy 4.0.28 on OpenJDK 64-Bit Server VM 192.0.2.1+2-1-24.04.1-Ubuntu
+  Encoding: UTF-8 (UTF-8)
+  Process: 8719@vm [192.0.2.1]
+  CPUs: 4 - Mem: 13.4 GB (11.4 GB) - Swap: 0 (0)
+Dec-25 13:54:22.209 [main] DEBUG nextflow.Session - Work-dir: /home/alice/nf/work [ext2/ext3]
+Dec-25 13:54:22.209 [main] DEBUG nextflow.Session - Script base path does not exist or is not a directory: /srv/lab/bin
+Dec-25 13:54:22.217 [main] DEBUG nextflow.executor.ExecutorFactory - Extension executors providers=[]
+Dec-25 13:54:22.231 [main] DEBUG nextflow.Session - Observer factory (v2): LinObserverFactory
+Dec-25 13:54:22.235 [main] DEBUG nextflow.Session - Observer factory (v2): DefaultObserverFactory
+Dec-25 13:54:22.302 [main] DEBUG nextflow.cache.CacheFactory - Using Nextflow cache factory: nextflow.cache.DefaultCacheFactory
+Dec-25 13:54:22.318 [main] DEBUG nextflow.util.CustomThreadPool - Creating default thread pool > poolSize: 5; maxThreads: 1000
+Dec-25 13:54:22.368 [main] DEBUG nextflow.Session - Session start
+Dec-25 13:54:22.375 [main] DEBUG nextflow.trace.TraceFileObserver - Workflow started -- trace file: trace-20261225-50062240.txt
+Dec-25 13:54:22.581 [main] DEBUG nextflow.script.ScriptRunner - > Launching execution
+Dec-25 13:54:22.808 [main] DEBUG nextflow.executor.ExecutorFactory - << taskConfig executor: slurm
+Dec-25 13:54:22.809 [main] DEBUG nextflow.executor.ExecutorFactory - >> processorType: 'slurm'
+Dec-25 13:54:22.825 [main] DEBUG nextflow.executor.Executor - [warm up] executor > slurm
+Dec-25 13:54:22.834 [main] DEBUG n.processor.TaskPollingMonitor - Creating task monitor for executor 'slurm' > capacity: 100; pollInterval: 2s; dumpInterval: 5m 
+Dec-25 13:54:22.836 [main] DEBUG n.processor.TaskPollingMonitor - >>> barrier register (monitor: slurm)
+Dec-25 13:54:22.845 [main] DEBUG n.executor.AbstractGridExecutor - Creating executor 'slurm' > queue-stat-interval: 4s
+Dec-25 13:54:22.866 [main] DEBUG nextflow.processor.TaskProcessor - Creating process 'TRIM': maxForks=0; fair=false; array=0
+Dec-25 13:54:22.919 [main] DEBUG nextflow.executor.ExecutorFactory - << taskConfig executor: slurm
+Dec-25 13:54:22.919 [main] DEBUG nextflow.executor.ExecutorFactory - >> processorType: 'slurm'
+Dec-25 13:54:22.920 [main] DEBUG nextflow.processor.TaskProcessor - Creating process 'ALIGN': maxForks=0; fair=false; array=0
+Dec-25 13:54:22.926 [main] DEBUG nextflow.Session - Workflow process names [dsl2]: ALIGN, TRIM
+Dec-25 13:54:22.928 [main] DEBUG nextflow.Session - Igniting dataflow network (3)
+Dec-25 13:54:22.929 [main] DEBUG nextflow.processor.TaskProcessor - Starting process > TRIM
+Dec-25 13:54:22.930 [main] DEBUG nextflow.processor.TaskProcessor - Starting process > ALIGN
+Dec-25 13:54:22.933 [main] DEBUG nextflow.script.ScriptRunner - Parsed script files:
+  Script_c39ef3df00eccccc: /srv/lab/main.nf
+Dec-25 13:54:22.933 [main] DEBUG nextflow.script.ScriptRunner - > Awaiting termination 
+Dec-25 13:54:22.933 [main] DEBUG nextflow.Session - Session await
+Dec-25 13:54:23.131 [Task submitter] DEBUG nextflow.executor.GridTaskHandler - [SLURM] submitted process TRIM (s2) > jobId: 22; workDir: /home/alice/nf/work/56/3260991fb806e9bcbbb78665761ad3
+Dec-25 13:54:23.132 [Task submitter] INFO  nextflow.Session - [56/326099] Submitted process > TRIM (s2)
+Dec-25 13:54:23.145 [Task submitter] DEBUG nextflow.executor.GridTaskHandler - [SLURM] submitted process TRIM (s3) > jobId: 23; workDir: /home/alice/nf/work/d1/cc5e88ef35b2e062929f96b45cdcf7
+Dec-25 13:54:23.145 [Task submitter] INFO  nextflow.Session - [d1/cc5e88] Submitted process > TRIM (s3)
+Dec-25 13:54:23.153 [Task submitter] DEBUG nextflow.executor.GridTaskHandler - [SLURM] submitted process TRIM (s1) > jobId: 24; workDir: /home/alice/nf/work/02/57180af2112661e2c75f7c3136424b
+Dec-25 13:54:23.154 [Task submitter] INFO  nextflow.Session - [02/57180a] Submitted process > TRIM (s1)
+Dec-25 13:54:26.857 [Task monitor] DEBUG n.processor.TaskPollingMonitor - Task completed > TaskHandler[jobId: 22; id: 2; name: TRIM (s2); status: COMPLETED; exit: 0; error: -; workDir: /home/alice/nf/work/56/3260991fb806e9bcbbb78665761ad3 started: 1798206866849; exited: 2026-12-25T13:54:26.094259565Z; ]
+Dec-25 13:54:26.858 [Task monitor] DEBUG nextflow.util.ThreadPoolBuilder - Creating thread pool 'TaskFinalizer' minSize=10; maxSize=12; workQueue=LinkedBlockingQueue[-1]; allowCoreThreadTimeout=false
+Dec-25 13:54:26.862 [Task monitor] DEBUG n.processor.TaskPollingMonitor - Task completed > TaskHandler[jobId: 23; id: 3; name: TRIM (s3); status: COMPLETED; exit: 0; error: -; workDir: /home/alice/nf/work/d1/cc5e88ef35b2e062929f96b45cdcf7 started: 1798206866861; exited: 2026-12-25T13:54:26.095099663Z; ]
+Dec-25 13:54:26.873 [Task monitor] DEBUG n.processor.TaskPollingMonitor - Task completed > TaskHandler[jobId: 24; id: 1; name: TRIM (s1); status: COMPLETED; exit: 0; error: -; workDir: /home/alice/nf/work/02/57180af2112661e2c75f7c3136424b started: 1798206866868; exited: 2026-12-25T13:54:26.093027622Z; ]
+Dec-25 13:54:26.966 [Task submitter] DEBUG nextflow.executor.GridTaskHandler - [SLURM] submitted process ALIGN (s2) > jobId: 28; workDir: /home/alice/nf/work/a0/1038843f118ba962313c69f65ec96d
+Dec-25 13:54:26.966 [Task submitter] INFO  nextflow.Session - [a0/103884] Submitted process > ALIGN (s2)
+Dec-25 13:54:26.986 [Task submitter] DEBUG nextflow.executor.GridTaskHandler - [SLURM] submitted process ALIGN (s1) > jobId: 29; workDir: /home/alice/nf/work/f9/2b7583afc030508452a3b8c7f1f4f6
+Dec-25 13:54:26.986 [Task submitter] INFO  nextflow.Session - [f9/2b7583] Submitted process > ALIGN (s1)
+Dec-25 13:54:26.998 [Task submitter] DEBUG nextflow.executor.GridTaskHandler - [SLURM] submitted process ALIGN (s3) > jobId: 30; workDir: /home/alice/nf/work/4f/0b0bea02ef680d434bc16cefe70d03
+Dec-25 13:54:26.998 [Task submitter] INFO  nextflow.Session - [4f/0b0bea] Submitted process > ALIGN (s3)
+Dec-25 13:54:38.851 [Task monitor] DEBUG n.processor.TaskPollingMonitor - Task completed > TaskHandler[jobId: 28; id: 4; name: ALIGN (s2); status: COMPLETED; exit: 3; error: -; workDir: /home/alice/nf/work/a0/1038843f118ba962313c69f65ec96d started: 1798206874850; exited: 2026-12-25T13:54:37.859246338Z; ]
+Dec-25 13:54:38.853 [Task monitor] DEBUG n.processor.TaskPollingMonitor - Task completed > TaskHandler[jobId: 29; id: 6; name: ALIGN (s1); status: COMPLETED; exit: 0; error: -; workDir: /home/alice/nf/work/f9/2b7583afc030508452a3b8c7f1f4f6 started: 1798206874865; exited: 2026-12-25T13:54:37.874379214Z; ]
+Dec-25 13:54:38.864 [TaskFinalizer-4] DEBUG nextflow.processor.TaskProcessor - Handling unexpected condition for
+  task: name=ALIGN (s2); work-dir=/home/alice/nf/work/a0/1038843f118ba962313c69f65ec96d
+  error [nextflow.exception.ProcessFailedException]: Process `ALIGN (s2)` terminated with an error exit status (3)
+Dec-25 13:54:38.915 [TaskFinalizer-4] ERROR nextflow.processor.TaskProcessor - Error executing process > 'ALIGN (s2)'
+
+Caused by:
+  Process `ALIGN (s2)` terminated with an error exit status (3)
+
+
+Command executed:
+
+  sleep 3; if [ s2 = s2 ] && [ ! -e /home/alice/nf/fixed ]; then echo 'bad reference' >&2; exit 3; fi; touch s2.bam
+
+Command exit status:
+  3
+
+Command output:
+  (empty)
+
+Command error:
+  bad reference
+
+Work dir:
+  /home/alice/nf/work/a0/1038843f118ba962313c69f65ec96d
+
+Tip: you can replicate the issue by changing to the process work dir and entering the command `bash .command.run`
+Dec-25 13:54:38.921 [TaskFinalizer-4] DEBUG nextflow.Session - Session aborted -- Cause: Process `ALIGN (s2)` terminated with an error exit status (3)
+Dec-25 13:54:38.943 [TaskFinalizer-4] WARN  n.processor.TaskPollingMonitor - Killing running tasks (1)
+Dec-25 13:54:38.957 [TaskFinalizer-4] DEBUG n.trace.WorkflowStatsObserver - Workflow completed > WorkflowStats[succeededCount=4; failedCount=1; ignoredCount=0; cachedCount=0; pendingCount=0; submittedCount=0; runningCount=0; retriesCount=0; abortedCount=1; succeedDuration=9s; failedDuration=8s; cachedDuration=0ms;loadCpus=0; loadMemory=0; peakRunning=3; peakCpus=6; peakMemory=600 MB; ]
+Dec-25 13:54:39.121 [TaskFinalizer-4] DEBUG nextflow.trace.TraceFileObserver - Workflow completed -- saving trace file
+Dec-25 13:54:39.128 [main] DEBUG nextflow.Session - Session await > all processes finished
+Dec-25 13:54:39.128 [Task monitor] DEBUG n.processor.TaskPollingMonitor - <<< barrier arrives (monitor: slurm) - terminating tasks monitor poll loop
+Dec-25 13:54:39.129 [main] DEBUG nextflow.Session - Session await > all barriers passed
+Dec-25 13:54:39.132 [main] DEBUG n.trace.WorkflowStatsObserver - Workflow completed > WorkflowStats[succeededCount=4; failedCount=1; ignoredCount=0; cachedCount=0; pendingCount=0; submittedCount=0; runningCount=0; retriesCount=0; abortedCount=1; succeedDuration=9s; failedDuration=8s; cachedDuration=0ms;loadCpus=0; loadMemory=0; peakRunning=3; peakCpus=6; peakMemory=600 MB; ]
+Dec-25 13:54:39.132 [main] DEBUG nextflow.trace.TraceFileObserver - Workflow completed -- saving trace file
+Dec-25 13:54:39.136 [main] DEBUG nextflow.cache.CacheDB - Closing CacheDB done
+Dec-25 13:54:39.149 [main] DEBUG nextflow.script.ScriptRunner - > Execution complete -- Goodbye
