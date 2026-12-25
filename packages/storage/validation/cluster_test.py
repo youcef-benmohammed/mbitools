@@ -41,15 +41,24 @@ class Results:
             "date": time.strftime("%Y-%m-%d", time.gmtime()),
         }
 
-    def hide(self, text: str) -> str:
-        for value in self.private:
-            text = text.replace(value, "HIDDEN")
-        return text
+    def hide(self, value: object) -> object:
+        """Hide private names in values, but not in the names of the fields."""
+        if isinstance(value, dict):
+            return {name: self.hide(item) for name, item in value.items()}
+        if isinstance(value, list | tuple):
+            return [self.hide(item) for item in value]
+        if isinstance(value, str):
+            for name in self.private:
+                value = value.replace(name, "HIDDEN")
+        return value
 
     def add(self, name: str, result: str, **details: object) -> None:
-        self.steps[name] = {"result": result, **details}
+        self.steps[name] = {
+            "result": result,
+            **{k: self.hide(v) for k, v in details.items()},
+        }
         document = {"environment": self.environment, "steps": self.steps}
-        text = self.hide(json.dumps(document, indent=2, ensure_ascii=False))
+        text = json.dumps(document, indent=2, ensure_ascii=False)
         (self.directory / "results.json").write_text(text + "\n", encoding="utf-8")
         print(f"{result:8} {name}", flush=True)
 

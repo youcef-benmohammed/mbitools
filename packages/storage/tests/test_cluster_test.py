@@ -74,3 +74,12 @@ def test_nothing_is_created_inside_the_project(places: Path) -> None:
     )
     assert "must be outside the project" in results.stderr
     assert sorted(project.rglob("*")) == before
+
+
+def test_a_project_named_like_a_field_keeps_the_results_intact(places: Path) -> None:
+    project = places / "files"
+    (places / "hidden_project").rename(project)
+    assert submit(places, places / "scratch", "--project", project).returncode == 0
+    text = (places / "home" / "mbi-cluster-test" / "results.json").read_text()
+    assert json.loads(text)["steps"]["project scan"]["total"]["files"] == 2
+    assert str(places) not in text
