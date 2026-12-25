@@ -83,53 +83,56 @@ def main() -> int:
     blocked = submit(
         "blocked", [*extra, f"--dependency=afterok:{numbers['fail']}"], "true", folder
     )
-    print(f"Submitted 7 small jobs. Waiting for up to {arguments.wait} minutes.")
-    checks: dict[str, str] = {}
-    waiting = running = False
-    limit = time.monotonic() + arguments.wait * 60
-    while True:
+    try:
+        print(f"Submitted 7 small jobs. Waiting for up to {arguments.wait} minutes.")
+        checks: dict[str, str] = {}
+        waiting = running = False
+        limit = time.monotonic() + arguments.wait * 60
+        while True:
+            content, seconds, status = look(monitor, folder)
+            jobs = {
+                name: [j for j in content["jobs"] if j["id"].split("_")[0] == number]
+                for name, number in numbers.items()
+            }
+            states = [j["group"] for found in jobs.values() for j in found]
+            waiting |= "pending" in states
+            running |= "running" in states
+            open_jobs = sum(state in ("pending", "running") for state in states)
+            if all(jobs.values()) and not open_jobs:
+                break
+            if time.monotonic() > limit:
+                checks["all jobs ended in time"] = f"FAIL: {open_jobs} are left"
+                break
+            print(f"  {open_jobs} jobs are left", flush=True)
+            time.sleep(30)
         content, seconds, status = look(monitor, folder)
-        jobs = {
-            name: [j for j in content["jobs"] if j["id"].split("_")[0] == number]
-            for name, number in numbers.items()
-        }
-        states = [j["group"] for found in jobs.values() for j in found]
-        waiting |= "pending" in states
-        running |= "running" in states
-        open_jobs = sum(state in ("pending", "running") for state in states)
-        if all(jobs.values()) and not open_jobs:
-            break
-        if time.monotonic() > limit:
-            checks["all jobs ended in time"] = f"FAIL: {open_jobs} are left"
-            break
-        print(f"  {open_jobs} jobs are left", flush=True)
-        time.sleep(30)
-    content, seconds, status = look(monitor, folder)
-    found: dict[str, list[str]] = {}
-    for finding in content["findings"]:
-        found.setdefault(finding["rule"], []).extend(finding["jobs"])
-    for name, _, _, rule in JOBS:
-        shown = sorted({j["state"] for j in jobs[name]})
-        good = bool(shown) and set(shown) <= STATES[name]
-        checks[f"{name}: state"] = "pass" if good else f"FAIL: {shown}"
-        if rule:
-            causes = sorted({j["cause"] for j in jobs[name]})
-            listed = numbers[name] in found.get(rule, [])
-            good = causes == [rule] and listed
-            checks[f"{name}: explained"] = "pass" if good else f"FAIL: {causes}"
-            logs = all(j["logs"] for j in jobs[name])
-            checks[f"{name}: log found"] = "pass" if logs else "FAIL"
-    checks["array: two tasks"] = "pass" if len(jobs["array"]) == 2 else "FAIL"
-    good_job = jobs["good"][0] if jobs["good"] else {}
-    for name in ("cpu", "memory"):
-        missing = good_job.get(f"{name}_missing")
-        checks[f"good: {name} measured"] = f"no: {missing}" if missing else "pass"
-    stuck = [j for j in content["jobs"] if j["id"] == blocked]
-    reason = stuck[0]["reason"] if stuck else "not listed"
-    checks["blocked: reason"] = (
-        "pass" if blocked in found.get("cannot-start", []) else f"no: {reason}"
-    )
-    subprocess.run(["scancel", blocked], capture_output=True)
+        found: dict[str, list[str]] = {}
+        for finding in content["findings"]:
+            found.setdefault(finding["rule"], []).extend(finding["jobs"])
+        for name, _, _, rule in JOBS:
+            shown = sorted({j["state"] for j in jobs[name]})
+            good = bool(shown) and set(shown) <= STATES[name]
+            checks[f"{name}: state"] = "pass" if good else f"FAIL: {shown}"
+            if rule:
+                causes = sorted({j["cause"] for j in jobs[name]})
+                listed = numbers[name] in found.get(rule, [])
+                good = causes == [rule] and listed
+                checks[f"{name}: explained"] = "pass" if good else f"FAIL: {causes}"
+                logs = all(j["logs"] for j in jobs[name])
+                checks[f"{name}: log found"] = "pass" if logs else "FAIL"
+        checks["array: two tasks"] = "pass" if len(jobs["array"]) == 2 else "FAIL"
+        good_job = jobs["good"][0] if jobs["good"] else {}
+        for name in ("cpu", "memory"):
+            missing = good_job.get(f"{name}_missing")
+            checks[f"good: {name} measured"] = f"no: {missing}" if missing else "pass"
+        stuck = [j for j in content["jobs"] if j["id"] == blocked]
+        reason = stuck[0]["reason"] if stuck else "not listed"
+        checks["blocked: reason"] = (
+            "pass" if blocked in found.get("cannot-start", []) else f"no: {reason}"
+        )
+    finally:
+        # Also after Ctrl+C: this job could never start, and would stay in the queue.
+        subprocess.run(["scancel", blocked], capture_output=True)
     page = subprocess.run(
         [monitor, "report", "--directory", str(folder / "data")], capture_output=True
     )

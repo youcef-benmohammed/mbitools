@@ -59,6 +59,9 @@ _OPTIONAL = (
 _LOG_CHECKS = 1000  # Each one asks the filesystem, which can be slow.
 
 
+CONFIGURATION = "Slurm configuration"
+
+
 @dataclass
 class SlurmData:
     jobs: list[Job] = field(default_factory=list)
@@ -413,7 +416,7 @@ class Slurm:
     def collect(self) -> SlurmData:
         data = SlurmData()
         self._silent = False
-        config = self._attempt(data, "Slurm configuration", self._read_config) or {}
+        config = self._attempt(data, CONFIGURATION, self._read_config) or {}
         data.cluster = config.get("ClusterName", "")
         asked = int(time.time())
         queue = self._attempt(data, "Queue (squeue)", self._read_queue)

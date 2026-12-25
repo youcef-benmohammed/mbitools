@@ -42,6 +42,7 @@ from mbitools_monitor.report import (
     to_html,
     workflow_record,
 )
+from mbitools_monitor.slurm import CONFIGURATION
 
 EXIT_OK = 0
 EXIT_FAILURE = 1
@@ -267,7 +268,9 @@ class _Session:
         if self.uses_history:
             self.directory.mkdir(mode=0o700, parents=True, exist_ok=True)
         snapshot = self._collector.collect()
-        if not any(c.available for c in snapshot.capabilities):
+        # The configuration alone, which is kept between collections, shows nothing.
+        sources = [c for c in snapshot.capabilities if c.name != CONFIGURATION]
+        if not any(c.available for c in sources):
             details = "; ".join(c.detail for c in snapshot.capabilities[:2])
             raise _UserError(
                 f"no job system or workflow was found here ({details}). Run Monitor on "
@@ -340,8 +343,18 @@ def _status(snapshot: Snapshot) -> int:
 def _dashboard(arguments: argparse.Namespace) -> int:
     session = _Session(arguments)
     interval: int | None = arguments.watch
+    started = False
     while True:
-        snapshot = session.collect()
+        try:
+            snapshot = session.collect()
+        except _UserError as error:
+            if interval is None or not started:
+                raise
+            # It worked before, so Slurm is probably only restarting.
+            _message(f"{error}. Next try in {interval} s")
+            time.sleep(interval)
+            continue
+        started = True
         target = session.write_dashboard(snapshot, arguments.output, interval)
         print(summary_text(snapshot, session.analyse(snapshot)))
         print(f"Dashboard:  {clean(target.absolute())}", flush=True)

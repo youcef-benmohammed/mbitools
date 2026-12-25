@@ -264,6 +264,31 @@ def test_watch_repeats_until_it_is_stopped(
     assert '<meta http-equiv="refresh" content="30">' in page
 
 
+def test_watch_survives_a_restart_of_slurm(
+    monitor: Runner, cluster: Cluster, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    names = ("squeue", "sacct", "sinfo", "scontrol")
+    before = {name: (cluster.commands / name).read_text() for name in names}
+    waits: list[float] = []
+
+    def sleep(seconds: float) -> None:
+        waits.append(seconds)
+        for name in names:
+            if len(waits) == 1:
+                cluster.answer(name, "exit 1")
+            else:
+                (cluster.commands / name).write_text(before[name])
+        if len(waits) == 3:
+            raise KeyboardInterrupt
+
+    monkeypatch.setattr("time.sleep", sleep)
+    status, out, err = monitor("--watch", "30", "--no-history")
+    assert (status, len(waits)) == (130, 3)
+    assert out.count("Dashboard:") == 2
+    assert err.count("Next try in 30 s") == 1
+
+
 def test_names_cannot_control_the_terminal_or_a_spreadsheet() -> None:
     assert clean("a\x1b[31mb\nc") == "a\\x1b[31mb\\nc"
     assert to_csv(["x"], [{"x": "=1+1"}, {"x": -1}]) == "x\n'=1+1\n-1"

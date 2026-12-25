@@ -22,8 +22,11 @@ from mbitools_monitor.slurm import (
 SLURM_FIELDS = accounting_fields(recorded("slurm/sacct_helpformat.txt"))
 
 
-def collect(timeout: float = 20) -> SlurmData:
-    return Slurm("alice", os.getuid(), 7, timeout).collect()
+RECORDED_UID = 30033  # Of alice, who cancelled job 10 in the recording.
+
+
+def collect(timeout: float = 20, uid: int | None = None) -> SlurmData:
+    return Slurm("alice", os.getuid() if uid is None else uid, 7, timeout).collect()
 
 
 def by_id(data: SlurmData) -> dict[str, Job]:
@@ -46,7 +49,7 @@ def sacct_row(**values: str) -> str:
 
 
 def test_every_kind_of_job(cluster: Cluster) -> None:
-    data = collect()
+    data = collect(uid=RECORDED_UID + 1)
     jobs = by_id(data)
     assert data.warnings == []
     assert data.cluster == "validation"
@@ -62,6 +65,7 @@ def test_every_kind_of_job(cluster: Cluster) -> None:
     assert jobs["4"].signal is None  # Slurm's 125 is not a signal.
     assert jobs["5_3"].group == "failed"
     assert jobs["10"].cancelled_by == "another user or an administrator"
+    assert by_id(collect(uid=RECORDED_UID))["10"].cancelled_by == "you"
     assert jobs["59"].group == "running"
     assert jobs["59"].time_limit == 240
     assert jobs["59"].cpu_seconds is None

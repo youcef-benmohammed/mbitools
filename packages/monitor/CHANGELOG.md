@@ -17,4 +17,4 @@ First release candidate. Not published.
 - Findings about failures, waiting jobs, unused resources and slow stages, with
   evidence, confidence and a suggested action.
 - A history with changes of state and comparisons of two workflow runs.
-- `--watch`, which repeats the collection until it is stopped.
+- `--watch`, which repeats the collection until it is stopped, also if Slurm restarts.
