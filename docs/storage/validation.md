@@ -29,6 +29,37 @@ What this does **not** show:
 - Speed on shared storage
 - Anything about GPFS
 
+## Everything in one Slurm job
+
+`cluster_test.py` runs the basic checks and a small speed measurement. With
+`--project`, it also scans real data. Use the Python that has Storage, and give a
+directory on the storage to test:
+
+```bash
+~/mbi-storage/bin/python packages/storage/validation/cluster_test.py submit \
+  /shared/scratch/$USER --project /shared/scratch/$USER/project
+```
+
+It first creates 30,000 small files (about 125 MB), then submits one job. If your
+cluster needs an account or a partition, set `SBATCH_ACCOUNT` or `SBATCH_PARTITION`
+before.
+
+- **The project is only read**: names, sizes and dates, never file contents. The scan
+  uses two threads and at most 500 requests per second. `du` then counts the project
+  again, without such a limit.
+- The project's scan stops after 120 minutes, and so does `du`. Change this with
+  `--minutes`.
+- `duplicates` is used on synthetic files only.
+
+When `job.log` ends with `FINISHED`, share `results.json` from the results directory,
+by default `~/mbi-cluster-test`. It contains no paths, computer names or user names,
+but it does contain the project's size and number of files. **Do not share the other
+files**: they contain paths.
+
+Results other than `pass`: `stopped` means that the time limit was reached. `DIFFERS`
+means that the scan and `du` disagree by more than 1%, which is normal only if the
+project was changing. Nothing is deleted: the script prints how to remove its files.
+
 ## Basic checks
 
 They take about a minute and use 25 MB. Run them as an ordinary user, in a job if your
