@@ -2,6 +2,12 @@
 
 This project follows [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Added
+
+- `validation/cluster_test.py` runs every check in one Slurm job.
+
 ## 0.1.0
 
 The first version meant for publication. Its features are listed under 0.1.0rc1 below, and its limits
