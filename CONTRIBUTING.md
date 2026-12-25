@@ -11,7 +11,7 @@ uv sync --all-packages
 Without uv, use Python 3.11 or later and pip 25.1 or later in a virtual environment:
 
 ```bash
-python -m pip install --group dev -e packages/storage
+python -m pip install --group dev -e packages/storage -e packages/monitor
 ```
 
 ## Checks
@@ -37,8 +37,12 @@ uv run pytest
 - Never commit real paths, user names, sample identifiers or research data. Use
   synthetic examples.
 
-## Read-only rule
+## Read-only rules
 
 Storage must not modify scanned data. Ruff blocks common destructive functions
 such as `os.remove` and `shutil.rmtree` in application code. It cannot detect
 every case, such as `Path.unlink()`, so reviewers must check for them too.
+
+Monitor must not act on jobs or workflows. Only `commands.py` may start programs, and
+only the queries in its list. Command lines, which can hold passwords, must never be
+saved or shown.

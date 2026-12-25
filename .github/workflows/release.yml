@@ -4,7 +4,7 @@ name: Release
 # approves the "pypi" environment. See docs/releasing.md.
 on:
   push:
-    tags: ["storage-v*"]
+    tags: ["storage-v*", "monitor-v*"]
 
 permissions:
   contents: read
@@ -24,16 +24,18 @@ jobs:
         env:
           TAG: ${{ github.ref_name }}
         run: |
+          app="${TAG%%-v*}" # The trigger allows only storage and monitor.
           uv sync --locked --all-packages
-          version=$(uv run --no-sync mbi-storage --version | cut -d' ' -f2)
-          test "$TAG" = "storage-v$version"
-          grep -qx "## $version" packages/storage/CHANGELOG.md
+          version=$(uv run --no-sync "mbi-$app" --version | cut -d' ' -f2)
+          test "$TAG" = "$app-v$version"
+          grep -qx "## $version" "packages/$app/CHANGELOG.md"
+          echo "APP=$app" >> "$GITHUB_ENV"
       - run: uv run --no-sync pytest
       - name: Build twice and compare
         run: |
           export SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)
-          uv build --package mbitools-storage -o dist
-          uv build --package mbitools-storage -o again
+          uv build --package "mbitools-$APP" -o dist
+          uv build --package "mbitools-$APP" -o again
           diff -r dist again
           cd dist && sha256sum ./*.whl ./*.tar.gz
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -50,7 +52,7 @@ jobs:
     timeout-minutes: 10
     environment:
       name: pypi
-      url: https://pypi.org/project/mbitools-storage/
+      url: https://pypi.org/project/mbitools-${{ startsWith(github.ref_name, 'monitor-') && 'monitor' || 'storage' }}/
     permissions:
       id-token: write # Trusted publishing, so no token is stored.
     steps:

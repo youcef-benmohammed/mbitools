@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src '@@HASH@@'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+@@REFRESH@@
+<title>MBITools Monitor</title>
+<style>
+@@CSS@@
+</style>
+</head>
+<body>
+<header>
+<h1>MBITools Monitor</h1>
+<p class="s" id="when"></p>
+<div id="notes"></div>
+</header>
+<nav aria-label="Sections"><div id="tabs" role="tablist"></div></nav>
+<main id="main"></main>
+<dialog id="details" aria-label="Details"></dialog>
+<noscript><p class="note">This page needs JavaScript, which your browser blocks. The same information is available with <code>mbi-monitor jobs</code>, <code>mbi-monitor workflows</code> and <code>mbi-monitor diagnose</code>.</p></noscript>
+<script type="application/json" id="data">@@DATA@@</script>
+<script>@@JS@@</script>
+</body>
+</html>

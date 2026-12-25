@@ -1,4 +1,7 @@
-# Releasing Storage
+# Releasing
+
+This page uses Storage as the example. Each application has its own versions, tags and
+PyPI project.
 
 Only the owner publishes, and a published version cannot be replaced.
 
@@ -36,6 +39,11 @@ or a production cluster. This limit is stated in the
 
 No token is needed or stored.
 
+For Monitor, repeat both steps before its first release: allow the tag pattern
+`monitor-v*` in the same environment, and add a pending publisher for the project
+`mbitools-monitor`. Its tags are `monitor-v` and the version. Before a stable release, run
+its [cluster check](monitor/validation.md#check-your-cluster) on a production cluster.
+
 ## Each release
 
 1. Tag the commit on `main`:
@@ -48,7 +56,7 @@ No token is needed or stored.
    git push origin storage-v0.1.0
    ```
 
-   The name must start with `storage-v`, or nothing happens.
+   The name must start with `storage-v` or `monitor-v`, or nothing happens.
 
 2. The **Release** workflow tests the code, checks the version, builds twice to prove
    that the result is the same, and waits. Compare the checksums in its log with your

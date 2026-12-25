@@ -1,0 +1,61 @@
+host: vm
+Building DAG of jobs...
+SLURM run ID: 0d2d1b8f-5dae-44f7-a16b-1404b35d4480
+Using shell: /usr/bin/bash
+Provided remote nodes: 4
+Job stats:
+job      count
+-----  -------
+align        1
+all          1
+merge        1
+total        3
+
+Select jobs to execute...
+Execute 1 jobs...
+
+[Fri Dec 25 13:57:21 2026]
+rule align:
+    input: trim/s2.fq
+    output: bam/s2.bam
+    log: logs/align_s2.log
+    jobid: 4
+    reason: Missing output files: bam/s2.bam
+    wildcards: s=s2
+    threads: 2
+    resources: mem_mb=700, mem_mib=668, disk_mb=1000, disk_mib=954, tmpdir=<TBD>, slurm_partition=main, slurm_account=lab, runtime=5
+
+Job 4 has been submitted with SLURM jobid 49 (log: /home/alice/w8/.snakemake/slurm_logs/rule_align/s2/49.log).
+[Fri Dec 25 13:58:01 2026]
+Finished job 4.
+1 of 3 steps (33%) done
+Removing temporary output trim/s2.fq.
+Select jobs to execute...
+Execute 1 jobs...
+
+[Fri Dec 25 13:58:01 2026]
+rule merge:
+    input: bam/s1.bam, bam/s2.bam, bam/s3.bam
+    output: report.txt
+    jobid: 1
+    reason: Missing output files: report.txt; Input files updated by another job: bam/s2.bam
+    resources: mem_mb=700, mem_mib=668, disk_mb=1000, disk_mib=954, tmpdir=<TBD>, slurm_partition=main, slurm_account=lab, runtime=5
+
+Job 1 has been submitted with SLURM jobid 54 (log: /home/alice/w8/.snakemake/slurm_logs/rule_merge/54.log).
+[Fri Dec 25 13:58:11 2026]
+Finished job 1.
+2 of 3 steps (67%) done
+Select jobs to execute...
+Execute 1 jobs...
+
+[Fri Dec 25 13:58:11 2026]
+localrule all:
+    input: report.txt
+    jobid: 0
+    reason: Input files updated by another job: report.txt
+    resources: mem_mb=1000, mem_mib=954, disk_mb=1000, disk_mib=954, tmpdir=/tmp, slurm_partition=main, slurm_account=lab
+
+[Fri Dec 25 13:58:11 2026]
+Finished job 0.
+3 of 3 steps (100%) done
+Complete log: .snakemake/log/2026-12-25T135721.661508.snakemake.log

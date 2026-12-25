@@ -1,0 +1,131 @@
+
+SNAKEMAKE
+=========
+  Date: 2026-12-25 13:55:33
+  Workflow ID: fe343f31-bb92-40a3-8bd9-cceb91291e21
+  Platform: Linux-x86_64-with-glibc2.39
+  Host: vm
+  User: alice
+  Snakemake version: 9.27.2
+  Python version: 3.12.3 (main, Dec 15 2026, 18:28:39) [GCC 13.3.0]
+  Command: /srv/lab/sm9.27.2/lib/python3.12/site-packages/snakemake/__main__.py -j4 --executor slurm --default-resources slurm_partition=main slurm_account=lab -k
+  Snakefile: /home/alice/w9/Snakefile
+  Base directory: /home/alice/w9
+  Run directory: /home/alice/w9
+  Working directory: /home/alice/w9
+  Config file(s): []
+  Config MD5: 99914b932bd37a50b983c5e7c90ae93b
+
+Building DAG of jobs...
+SLURM run ID: 77ebcdf0-fbd3-4a6c-a63a-973753c26dca
+Using shell: /usr/bin/bash
+Provided remote nodes: 4
+Job stats:
+job      count
+-----  -------
+trim         3
+align        3
+merge        1
+all          1
+total        8
+
+Select jobs to execute...
+Execute 3 jobs...
+[Fri Dec 25 13:55:33 2026]
+rule trim:
+    output: trim/s2.fq
+    log: logs/trim_s2.log
+    jobid: 5
+    reason: Missing output files: trim/s2.fq
+    wildcards: s=s2
+    resources: tmpdir=<TBD>, mem_mb=700, mem=700 MB, mem_mib=668, disk_mb=50000, disk=50 GB, disk_mib=47684, slurm_partition=main, slurm_account=lab, runtime=5
+[Fri Dec 25 13:55:33 2026]
+rule trim:
+    output: trim/s3.fq
+    log: logs/trim_s3.log
+    jobid: 7
+    reason: Missing output files: trim/s3.fq
+    wildcards: s=s3
+    resources: tmpdir=<TBD>, mem_mb=700, mem=700 MB, mem_mib=668, disk_mb=50000, disk=50 GB, disk_mib=47684, slurm_partition=main, slurm_account=lab, runtime=5
+[Fri Dec 25 13:55:33 2026]
+rule trim:
+    output: trim/s1.fq
+    log: logs/trim_s1.log
+    jobid: 3
+    reason: Missing output files: trim/s1.fq
+    wildcards: s=s1
+    resources: tmpdir=<TBD>, mem_mb=700, mem=700 MB, mem_mib=668, disk_mb=50000, disk=50 GB, disk_mib=47684, slurm_partition=main, slurm_account=lab, runtime=5
+Job 5 has been submitted with SLURM jobid 39 (log: /home/alice/w9/.snakemake/slurm_logs/rule_trim/s2/39.log).
+Job 7 has been submitted with SLURM jobid 40 (log: /home/alice/w9/.snakemake/slurm_logs/rule_trim/s3/40.log).
+Job 3 has been submitted with SLURM jobid 41 (log: /home/alice/w9/.snakemake/slurm_logs/rule_trim/s1/41.log).
+[Fri Dec 25 13:56:13 2026]
+Finished jobid: 5 (Rule: trim)
+1 of 8 steps (12%) done
+Select jobs to execute...
+Execute 1 jobs...
+[Fri Dec 25 13:56:13 2026]
+rule align:
+    input: trim/s2.fq
+    output: bam/s2.bam
+    log: logs/align_s2.log
+    jobid: 4
+    reason: Missing output files: bam/s2.bam; Input files updated by another job: trim/s2.fq
+    wildcards: s=s2
+    threads: 2
+    resources: tmpdir=<TBD>, mem_mb=700, mem=700 MB, mem_mib=668, disk_mb=1000, disk=1 GB, disk_mib=954, slurm_partition=main, slurm_account=lab, runtime=5
+[Fri Dec 25 13:56:13 2026]
+Finished jobid: 7 (Rule: trim)
+2 of 8 steps (25%) done
+[Fri Dec 25 13:56:13 2026]
+Finished jobid: 3 (Rule: trim)
+3 of 8 steps (38%) done
+Select jobs to execute...
+Execute 2 jobs...
+[Fri Dec 25 13:56:13 2026]
+rule align:
+    input: trim/s3.fq
+    output: bam/s3.bam
+    log: logs/align_s3.log
+    jobid: 6
+    reason: Missing output files: bam/s3.bam; Input files updated by another job: trim/s3.fq
+    wildcards: s=s3
+    threads: 2
+    resources: tmpdir=<TBD>, mem_mb=700, mem=700 MB, mem_mib=668, disk_mb=1000, disk=1 GB, disk_mib=954, slurm_partition=main, slurm_account=lab, runtime=5
+[Fri Dec 25 13:56:13 2026]
+rule align:
+    input: trim/s1.fq
+    output: bam/s1.bam
+    log: logs/align_s1.log
+    jobid: 2
+    reason: Missing output files: bam/s1.bam; Input files updated by another job: trim/s1.fq
+    wildcards: s=s1
+    threads: 2
+    resources: tmpdir=<TBD>, mem_mb=700, mem=700 MB, mem_mib=668, disk_mb=1000, disk=1 GB, disk_mib=954, slurm_partition=main, slurm_account=lab, runtime=5
+Job 4 has been submitted with SLURM jobid 45 (log: /home/alice/w9/.snakemake/slurm_logs/rule_align/s2/45.log).
+Job 6 has been submitted with SLURM jobid 46 (log: /home/alice/w9/.snakemake/slurm_logs/rule_align/s3/46.log).
+Job 2 has been submitted with SLURM jobid 47 (log: /home/alice/w9/.snakemake/slurm_logs/rule_align/s1/47.log).
+[Fri Dec 25 13:56:54 2026]
+Error in rule align:
+    message: SLURM-job '45' failed, SLURM status is: 'FAILED'. Reason: Unknown.For further error details see the cluster/cloud log and the log files of the involved rule(s).
+    jobid: 4
+    input: trim/s2.fq
+    output: bam/s2.bam
+    log: logs/align_s2.log, /home/alice/w9/.snakemake/slurm_logs/rule_align/s2/45.log (check log file(s) for error details)
+    shell:
+        sleep 3; if [ s2 = s2 ] && [ ! -e fixed ]; then echo 'align: bad reference' > logs/align_s2.log; exit 3; fi; touch bam/s2.bam
+        (command exited with non-zero exit code)
+    external_jobid: 45
+[Fri Dec 25 13:56:54 2026]
+Finished jobid: 6 (Rule: align)
+4 of 8 steps (50%) done
+Removing temporary output trim/s3.fq.
+[Fri Dec 25 13:56:54 2026]
+Finished jobid: 2 (Rule: align)
+5 of 8 steps (62%) done
+Removing temporary output trim/s1.fq.
+Cleaning up SLURM log files older than 10 day(s).
+Exiting because a job execution failed. Look above for error messages
+Complete log(s): /home/alice/w9/.snakemake/log/2026-12-25T135533.430790.snakemake.log
+Elapsed time: 0:02:01.398787
+WorkflowError:
+At least one job did not complete successfully.

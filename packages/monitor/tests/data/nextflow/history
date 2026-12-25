@@ -1,0 +1,2 @@
+2026-12-25 13:54:22	17.1s	focused_fermat	ERR	68e5903eb4ecc538f11a7d51d0e250bb	d0af9cf3-93cb-4bf3-9527-1ed955d25163	nextflow run /srv/lab/main.nf --token SECRETTOKEN -with-trace
+2026-12-25 13:54:40	13.6s	sick_brenner	OK	68e5903eb4ecc538f11a7d51d0e250bb	d0af9cf3-93cb-4bf3-9527-1ed955d25163	nextflow run /srv/lab/main.nf -resume --token SECRETTOKEN -with-trace trace2.txt
