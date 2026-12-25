@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from mbitools_monitor import nextflow, snakemake
-from mbitools_monitor.files import NotReadable
+from mbitools_monitor.files import NotOwn, NotReadable
 from mbitools_monitor.model import Job, Task, WorkflowRun
 
 MAX_DIRECTORIES = 500
@@ -26,6 +26,7 @@ class WorkflowData:
     runs: list[WorkflowRun] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
     checked: int = 0
+    not_own: int = 0  # Logs of other users, which are never read.
 
 
 def running_engines(uid: int, processes: Path = Path("/proc")) -> dict[str, set[str]]:
@@ -109,7 +110,6 @@ class Workflows:
 
     def _snakemake(self, directory: Path, since: int, data: WorkflowData) -> None:
         logs = sorted((directory / snakemake.LOGS).glob("*.snakemake.log"))
-        others = 0
         for path in reversed(logs[-self.most :]):
             info = path.stat()
             if info.st_mtime < since:
@@ -119,11 +119,11 @@ class Workflows:
             if known is None or known[0] != signature:
                 try:
                     run = snakemake.read_log(path, directory, self.uid)
+                except NotOwn:
+                    data.not_own += 1
+                    continue
                 except NotReadable as error:
-                    if info.st_uid != self.uid:
-                        others += 1
-                    else:
-                        data.warnings.append(f"Workflows: {path}: {error}")
+                    data.warnings.append(f"Workflows: {path}: {error}")
                     continue
                 known = signature, run
                 self._cache[path] = known
@@ -132,17 +132,15 @@ class Workflows:
                 if run.status == "unknown" and info.st_mtime > time.time() - _RECENT:
                     run.status, run.evidence = "running", "its log is recent"
                 data.runs.append(run)
-        if others:
-            data.warnings.append(
-                f"Workflows: {others} logs in {directory} belong to other users, "
-                "so they were not read"
-            )
 
     def _nextflow(self, directory: Path, since: int, data: WorkflowData) -> None:
         try:
             runs, problems = nextflow.read_runs(
                 directory, self.uid, since=since, most=self.most
             )
+        except NotOwn:
+            data.not_own += 1
+            return
         except NotReadable as error:
             data.warnings.append(f"Workflows: {directory}: {error}")
             return

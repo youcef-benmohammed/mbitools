@@ -56,6 +56,9 @@ class Collector:
         found = self.workflows.collect(directories, snapshot.jobs)
         snapshot.workflows = found.runs
         snapshot.warnings += found.warnings
+        if found.not_own:
+            detail = f"{found.not_own} logs of other users were left out"
+            snapshot.capabilities.append(Capability("Other users", False, detail))
         for engine in ("Snakemake", "Nextflow"):
             count = sum(run.engine == engine for run in found.runs)
             detail = f"{count} runs found in {found.checked} directories"

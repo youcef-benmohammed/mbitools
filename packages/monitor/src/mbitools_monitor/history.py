@@ -200,7 +200,8 @@ class History:
                 if db.in_transaction:
                     db.execute("ROLLBACK")
                 raise
-            db.execute("PRAGMA incremental_vacuum").fetchall()
+            # Python 3.11 runs only the first step of this with execute().
+            db.executescript("PRAGMA incremental_vacuum;")
 
     def _write(self, db: sqlite3.Connection, snapshot: Snapshot) -> None:
         now, cluster = snapshot.collected_at, snapshot.cluster

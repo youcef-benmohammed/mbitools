@@ -240,10 +240,11 @@ def test_only_own_regular_files_are_read(tmp_path: Path) -> None:
         list(own_lines(tmp_path / "missing", UID))
 
 
-def test_logs_of_other_users_are_counted(cluster: Cluster) -> None:
-    data = Workflows(UID + 1, 7, 10).collect([cluster.home / "w7"], [])
-    assert data.runs == []
-    assert "belong to other users" in data.warnings[0]
+def test_logs_of_other_users_are_only_counted(cluster: Cluster) -> None:
+    places = [cluster.home / "w7", cluster.home / "nf"]
+    data = Workflows(UID + 1, 7, 10).collect(places, [])
+    # In a shared project this is normal, so it is not a warning.
+    assert (data.runs, data.warnings, data.not_own) == ([], [], 2)
 
 
 def test_processes(tmp_path: Path) -> None:

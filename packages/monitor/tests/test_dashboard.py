@@ -19,10 +19,20 @@ from mbitools_monitor.report import MAX_TASKS, document, to_html, workflow_recor
 EVIL = "</script><script>alert(1)</script><!--@@JS@@&\u2028\udce9"
 
 
+START, END = '<script type="application/json" id="data">', "</script>"
+
+
+def split(page: str) -> tuple[str, str]:
+    """The page without its data, and the data."""
+    before, start, rest = page.partition(START)
+    data, end, after = rest.partition(END)
+    assert start
+    assert end
+    return before + after, data
+
+
 def data_of(page: str) -> Any:
-    match = re.search(r'id="data">(.*?)</script>', page, re.DOTALL)
-    assert match
-    return json.loads(match[1])
+    return json.loads(split(page)[1])
 
 
 def test_the_page_is_complete(monitor: Runner, cluster: Cluster) -> None:
@@ -41,14 +51,13 @@ def test_the_page_is_complete(monitor: Runner, cluster: Cluster) -> None:
 def test_the_page_needs_no_network(monitor: Runner, cluster: Cluster) -> None:
     monitor()
     page = (cluster.home / "mbi-monitor" / "dashboard.html").read_text()
-    frame = re.sub(r'<script type="application/json".*?</script>', "", page, flags=re.S)
+    frame = split(page)[0]
     assert "default-src 'none'" in frame
     assert not re.search(r"\b(src|href)=", frame)
     assert re.findall(r"https?://[^\"']+", frame) == ["http://www.w3.org/2000/svg"]
     assert not re.search(r"\b(fetch|XMLHttpRequest|eval|innerHTML|import)\b", frame)
-    script = re.search(r"<script>(.*?)</script>", frame, re.S)
-    assert script
-    digest = base64.b64encode(hashlib.sha256(script[1].encode()).digest()).decode()
+    script = frame.partition("<script>")[2].partition(END)[0]
+    digest = base64.b64encode(hashlib.sha256(script.encode()).digest()).decode()
     assert f"script-src 'sha256-{digest}'" in frame
 
 
@@ -122,7 +131,7 @@ def render(page: Path) -> str:
         timeout=60,
     )
     assert done.returncode == 0, done.stderr
-    return done.stdout.partition('<script type="application/json"')[0]
+    return done.stdout.partition(START)[0]
 
 
 def test_a_browser_shows_every_section(
