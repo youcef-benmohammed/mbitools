@@ -3,6 +3,7 @@
 import base64
 import hashlib
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -126,6 +127,8 @@ def render(page: Path) -> str:
             f"--user-data-dir={page.parent / 'profile'}",
             page.as_uri(),
         ],
+        # The simulated cluster hides the system's programs, but Chrome needs them.
+        env={**os.environ, "PATH": "/usr/local/bin:/usr/bin:/bin"},
         capture_output=True,
         text=True,
         timeout=60,
