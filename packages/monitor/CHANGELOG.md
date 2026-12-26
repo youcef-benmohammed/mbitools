@@ -6,6 +6,8 @@ This project follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Collections are much faster if there are many jobs with long command lines, such as
+  those of Snakemake.
 - Jobs of Snakemake 8 and later show their rule also if the log of the workflow was not
   read.
 - The dashboard says how many recent runs were left out because of the limit.
