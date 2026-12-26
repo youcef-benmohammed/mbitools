@@ -62,6 +62,11 @@ class Collector:
         for engine in ("Snakemake", "Nextflow"):
             count = sum(run.engine == engine for run in found.runs)
             detail = f"{count} runs found in {found.checked} directories"
+            if engine == "Snakemake" and found.not_read:
+                detail += (
+                    f". {found.not_read:,} older ones were not read: "
+                    'raise "runs" in config.toml to see them'
+                )
             snapshot.capabilities.append(Capability(engine, bool(count), detail))
         snapshot.jobs.sort(key=lambda job: (job.submitted or 0, job.id), reverse=True)
         return snapshot

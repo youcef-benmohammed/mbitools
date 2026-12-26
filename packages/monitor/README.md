@@ -8,8 +8,8 @@ finds, and makes one interactive HTML page that works offline. It never submits,
 changes or cancels anything.
 
 > **Status: release candidate, not on PyPI yet.** Tested on a small Slurm 23.11
-> installation with Snakemake 7, 8 and 9 and Nextflow 25.10. Not yet tested on a
-> production cluster ([details](https://github.com/youcef-benmohammed/mbitools/blob/main/docs/monitor/validation.md)).
+> installation with Snakemake 7, 8 and 9 and Nextflow 25.10, and
+> with a short check on one production cluster ([details](https://github.com/youcef-benmohammed/mbitools/blob/main/docs/monitor/validation.md)).
 
 ## Install
 

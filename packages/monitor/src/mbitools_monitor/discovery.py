@@ -26,6 +26,7 @@ class WorkflowData:
     runs: list[WorkflowRun] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
     checked: int = 0
+    not_read: int = 0  # Recent runs above the limit for one directory.
     not_own: int = 0  # Logs of other users, which are never read.
 
 
@@ -110,6 +111,10 @@ class Workflows:
 
     def _snakemake(self, directory: Path, since: int, data: WorkflowData) -> None:
         logs = sorted((directory / snakemake.LOGS).glob("*.snakemake.log"))
+        for path in reversed(logs[: -self.most]):
+            if path.stat().st_mtime < since:
+                break
+            data.not_read += 1
         for path in reversed(logs[-self.most :]):
             info = path.stat()
             if info.st_mtime < since:

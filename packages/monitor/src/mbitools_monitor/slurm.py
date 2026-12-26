@@ -159,6 +159,7 @@ def add_queue_details(jobs: list[Job], text: str, user: str) -> None:
         _set_resources(job, parse_resources(tres), requested=job.group == "pending")
         paths = [_expand(p, job, user) for p in (output, errors) if _text(p)]
         job.logs = [path for path in dict.fromkeys(paths) if path]
+        job.stage = _snakemake_rule(output)
 
 
 def _set_resources(job: Job, resources: dict[str, str], *, requested: bool) -> None:
@@ -202,6 +203,7 @@ def read_accounting(text: str, names: list[str], user: str) -> tuple[list[Job], 
         jobs[number] = _accounting_job(row, number)
         uses[number] = row["SubmitLine"]
     for number, job in jobs.items():
+        job.stage = _snakemake_rule(uses[number])
         if job.logs:  # Newer versions give them, but with placeholders.
             expanded = [_expand(path, job, user) for path in job.logs]
             job.logs = [path for path in expanded if path]
@@ -303,6 +305,16 @@ def _expand(path: str, job: Job, user: str) -> str:
     except KeyError:
         return ""
     return str(Path(job.work_dir, filled)) if job.work_dir or filled[:1] == "/" else ""
+
+
+def _snakemake_rule(text: str) -> str:
+    """The rule of a job that Snakemake 8 or later submitted.
+
+    It is part of the log path. Such jobs have an unreadable name, and the log of
+    their workflow can be gone, or be too old to be read.
+    """
+    match = re.search(r"/\.snakemake/slurm_logs/(?:rule|group)_([^/\s]+)/", text)
+    return match[1] if match else ""
 
 
 def _logs_from_command(command: str, job: Job, user: str) -> list[str]:

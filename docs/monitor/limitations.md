@@ -2,9 +2,9 @@
 
 **Validation**
 
-- Monitor was tested on one small Slurm 23.11.4 installation and with recorded output. It
-  was not tested on a production cluster, with GPUs, with several nodes, with federated
-  clusters or with other Slurm versions.
+- Monitor was tested on one small Slurm 23.11.4 installation, with recorded output, and
+  with the cluster check on one production cluster with Slurm 22.05.8. It was not tested
+  with GPUs, with jobs on several nodes, with federated clusters or with other versions.
 - GPU use is read from a field that few clusters fill. This was tested only with invented
   values.
 

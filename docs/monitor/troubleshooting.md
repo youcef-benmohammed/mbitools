@@ -29,8 +29,9 @@ Monitor sees processes only on its own computer. If the engine runs on another l
 and has no job in the queue, nothing proves that it is alive.
 
 **Jobs have names such as 1cd792c5-8a62-47c1-984d-1429fe8bdc7a**
-Snakemake 8 and later give all jobs of a run such a name. Monitor needs the log of that
-run to show the rule. See the previous points.
+Snakemake 8 and later give all jobs of a run such a name. Monitor finds the rule in the
+log of the run, or in the path of the job's log, `.snakemake/slurm_logs/rule_NAME/`. If
+the run was not read and the logs are in another place (`--slurm-logdir`), the name stays.
 
 **The dashboard is empty, or says that it needs JavaScript**
 Some mail programs and web portals block JavaScript. Save the file, and open it in a

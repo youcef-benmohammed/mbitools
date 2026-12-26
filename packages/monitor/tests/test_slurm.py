@@ -236,6 +236,12 @@ def test_commands_that_fail(cluster: Cluster, script: str, words: str) -> None:
     assert by_id(data)["59"].group == "running"
 
 
+def test_the_rule_is_known_without_the_workflow_log(cluster: Cluster) -> None:
+    jobs = [job for job in collect().jobs if "/w9" in job.work_dir and job.stage]
+    assert {job.stage for job in jobs} >= {"trim", "align"}
+    assert all(not job.workflow for job in jobs)  # No Snakemake log was read here.
+
+
 def test_a_silent_controller_is_asked_once(cluster: Cluster) -> None:
     for name in ("scontrol", "squeue", "sinfo"):
         cluster.answer(name, "sleep 5")

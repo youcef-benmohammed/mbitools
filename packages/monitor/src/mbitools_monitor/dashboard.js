@@ -186,7 +186,7 @@ const store = { get(k) { try { return sessionStorage.getItem("mbi-monitor-" + k)
 
 const jobColumns = [
   { title: "Job", key: j => j.id, cell: j => j.id, nw: true },
-  { title: "Name", key: j => j.stage || j.name, cell: j => j.stage ? [j.stage, el("div", { class: "s" }, runsById.get(j.workflow)?.name || "workflow")] : j.name, w: true },
+  { title: "Name", key: j => j.stage || j.name, cell: j => j.stage ? [j.stage, el("div", { class: "s" }, runsById.get(j.workflow)?.name || (j.work_dir || "").split("/").pop() || "workflow")] : j.name, w: true },
   { title: "State", key: j => j.state, cell: j => state(j.group, jobState(j)) },
   { title: "Partition", key: j => j.partition, cell: j => j.partition },
   { title: "Submitted", key: j => j.submitted, cell: j => time(j.submitted), nw: true },

@@ -5,6 +5,7 @@
 | What | How |
 |---|---|
 | Slurm 23.11.4 | A real installation with accounting and memory limits, on one computer. Completed, failed, cancelled, held, blocked and array jobs, lack of memory and time limits |
+| Slurm 22.05.8 | The cluster check below, on a production cluster with 1,554 jobs in 7 days. Every check passed |
 | Snakemake 7.32.4, 8.30.0 and 9.27.2 | Real runs on this Slurm: success, failure, retries, a killed run, and during a run |
 | Nextflow 25.10.2 | Real runs on this Slurm and locally: success, failure, `-resume`, and during a run |
 | Other users | A second user on this Slurm did not see the first one's jobs |
@@ -19,10 +20,10 @@ cluster.
 
 ## Not tested yet
 
-- A production cluster, with its own limits, plugins and Slurm version
-- Several nodes, GPUs, and steps with several tasks on several nodes
+- Other production clusters, with their own limits, plugins and Slurm versions
+- Jobs on several nodes, GPUs, and steps with several tasks on several nodes
 - Home directories on NFS, GPFS or Lustre
-- Thousands of real jobs, and a slow accounting database
+- Tens of thousands of real jobs, and a slow accounting database
 - Firefox and Safari
 
 ## Check your cluster

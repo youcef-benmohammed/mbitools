@@ -34,10 +34,13 @@ Monitor reads `.snakemake/log/*.snakemake.log` in the working directory.
 
 It shows rules, wildcards, progress, declared resources, attempts, times, failed rules
 and their logs. From version 8, all Slurm jobs of a run have the same unreadable name.
-Monitor replaces it with the name of the rule, as long as the log exists.
+Monitor replaces it with the name of the rule, from the log of the run or from the path of
+the job's log.
 
 Limits:
 
+- Only the 10 most recent runs of each directory are read. The Reports section says how
+  many were left out, and `runs` in the [configuration](configuration.md) raises this.
 - Snakemake notices the end of a job with a delay, so a rule can be shown as running for
   a short time after its job has ended.
 - For jobs that are not in Slurm's history, times include the wait in the queue.
