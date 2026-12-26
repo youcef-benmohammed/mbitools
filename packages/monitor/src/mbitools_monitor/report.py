@@ -62,7 +62,8 @@ def _resource_groups(jobs: list[Job], names: dict[str, str], note: str) -> list[
     groups: dict[tuple[str, str], list[Job]] = {}
     for job in jobs:
         if job.finished and job.elapsed:
-            key = (names.get(job.workflow, ""), job.label)
+            place = job.work_dir.rpartition("/")[2] if job.stage else ""
+            key = (names.get(job.workflow, place), job.label)
             groups.setdefault(key, []).append(job)
 
     def best(

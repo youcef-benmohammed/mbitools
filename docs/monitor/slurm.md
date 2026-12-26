@@ -47,6 +47,7 @@ Your own settings, such as `SQUEUE_FORMAT`, do not change what Monitor reads.
 
 ## Tested versions
 
-Slurm 23.11.4, with accounting, on one computer that was controller and node. Older and
+Slurm 23.11.4, with accounting, on one computer that was controller and node, and Slurm
+22.05.8 on a production cluster, with the [cluster check](validation.md). Older and
 newer versions are supported by design, with fixtures for old memory formats and missing
 fields, but they were not run. See [Validation](validation.md).

@@ -255,3 +255,15 @@ def test_metrics() -> None:
     assert cpu_efficiency(job(elapsed=0)).value is None
     assert time_used(job(time_limit=None)).value is None
     assert time_used(job(started=None)).value is None
+
+
+def test_a_rule_without_its_run_is_grouped_by_directory() -> None:
+    jobs = [
+        job(n, state="FAILED", exit_code=1, name=f"uuid-{n}", stage="align")
+        for n in range(4)
+    ]
+    for number, item in enumerate(jobs):
+        item.work_dir = "/p/one" if number else "/p/two"
+    found = {f.subject: f.count for f in analyse(Snapshot(NOW, "alice", jobs=jobs))}
+    assert found["rule align of one"] == 3
+    assert found["rule align of two"] == 1

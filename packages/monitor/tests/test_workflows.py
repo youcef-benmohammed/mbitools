@@ -270,3 +270,8 @@ def test_place_keeps_the_secret_in_the_input(tmp_path: Path) -> None:
     """The other tests would prove nothing if the recordings had no secret."""
     place(tmp_path / "history", "nextflow/history", tmp_path)
     assert SECRET in (tmp_path / "history").read_text()
+
+
+def test_runs_above_the_limit_are_counted(cluster: Cluster) -> None:
+    data = Workflows(UID, 7, 1).collect([cluster.home / "w9"], [])
+    assert (len(data.runs), data.not_read) == (1, 2)

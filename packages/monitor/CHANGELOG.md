@@ -2,6 +2,14 @@
 
 This project follows [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Fixed
+
+- Jobs of Snakemake 8 and later show their rule also if the log of the workflow was not
+  read.
+- The dashboard says how many recent runs were left out because of the limit.
+
 ## 0.1.0rc1
 
 First release candidate. Not published.

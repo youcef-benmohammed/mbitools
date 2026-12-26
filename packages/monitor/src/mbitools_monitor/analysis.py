@@ -90,13 +90,15 @@ def _groups(
 
 def _work(job: Job) -> tuple[str, str]:
     if job.stage:
-        return (_place(job.workflow), job.stage)
+        return (_place(job), job.stage)
     return ("", job.name)
 
 
-def _place(workflow: str) -> str:
-    """The directory in a run's identifier, which is the same for all of its runs."""
-    engine, _, rest = workflow.partition(":")
+def _place(job: Job) -> str:
+    """The directory of a job's workflow, which is the same for all of its runs."""
+    if not job.workflow:  # Only the rule is known, because the run was not read.
+        return job.work_dir
+    engine, _, rest = job.workflow.partition(":")
     return rest.rpartition("/.snakemake/" if engine == "snakemake" else ":")[0]
 
 
@@ -104,7 +106,8 @@ def _subject(jobs: list[Job]) -> str:
     job = jobs[0]
     if job.stage:
         kind = "process" if job.workflow.startswith("nextflow:") else "rule"
-        return f"{kind} {job.stage} of {_place(job.workflow).rpartition('/')[2]}"
+        name = _place(job).rpartition("/")[2]
+        return f"{kind} {job.stage}" + (f" of {name}" if name else "")
     return f"job {job.name}" if len(jobs) > 1 else f"job {job.id} ({job.name})"
 
 
