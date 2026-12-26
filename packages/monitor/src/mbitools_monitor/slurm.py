@@ -5,7 +5,6 @@ differ in what they offer, so everything except `squeue` or `sacct` is optional.
 """
 
 import re
-import shlex
 import time
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field, fields
@@ -317,20 +316,21 @@ def _snakemake_rule(text: str) -> str:
     return match[1] if match else ""
 
 
+# The value can be in quotes. `sacct` shows double quotes as backticks.
+_LOG_OPTION = re.compile(
+    r"\s(?:--(?:output|error)(?:=|\s+)|-[oe]\s*)(?:([\"'`])(.*?)\1|(\S+))", re.DOTALL
+)
+
+
 def _logs_from_command(command: str, job: Job, user: str) -> list[str]:
-    try:
-        words = shlex.split(command)
-    except ValueError:
-        return []
+    """Find the log paths in the command that submitted a job.
+
+    Workflow engines write very long lines, so the line is searched and not split in
+    words, which took most of the time of a collection.
+    """
     found = []
-    for number, word in enumerate(words):
-        match = re.fullmatch(r"(?:--(?:output|error)=|-[oe])(.+)", word, re.DOTALL)
-        if match:
-            path = match[1]
-        elif word in ("-o", "-e", "--output", "--error") and number + 1 < len(words):
-            path = words[number + 1]
-        else:
-            continue
+    for match in _LOG_OPTION.finditer(re.split(r"\s--wrap\b", command, maxsplit=1)[0]):
+        path = match[2] or match[3] or ""
         # The option may belong to the script. A job number shows that it does not.
         if re.search(r"%\d*[jA]", path):
             found.append(_expand(path, job, user))

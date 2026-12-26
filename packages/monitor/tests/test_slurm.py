@@ -312,3 +312,31 @@ def test_thousands_of_jobs_are_read_quickly() -> None:
     jobs, bad = read_accounting("\n".join(rows), SLURM_FIELDS, "alice")
     assert (len(jobs), bad) == (20_000, 0)
     assert time.perf_counter() - start < 20
+
+
+@pytest.mark.parametrize(
+    "options",
+    [
+        "--output=/p/%j.log",
+        "--output /p/%j.log",
+        "-o /p/%j.log",
+        "-o/p/%j.log",
+        "-c 2 -e '/p/%j.log' -o /p/fixed.log",
+        "--output `/p/%j.log`",
+        "-o /p/%j.log --wrap=run -o /p/other-%j.log",
+    ],
+)
+def test_log_options_of_sbatch(options: str) -> None:
+    row = sacct_row(SubmitLine=f"sbatch {options} job.sh", WorkDir="/p")
+    (job,) = read_accounting(row, SLURM_FIELDS, "alice")[0]
+    assert job.logs == ["/p/9.log"]
+
+
+def test_long_command_lines_are_fast() -> None:
+    files = " ".join(f"'/p/data/sample-{n}.bam'" for n in range(2_000))
+    line = f"sbatch -o /p/%j.log --wrap=snakemake --wait-for-files {files}"
+    rows = [sacct_row(JobIDRaw=str(n), SubmitLine=line) for n in range(300)]
+    start = time.process_time()
+    jobs, _ = read_accounting("\n".join(rows), SLURM_FIELDS, "alice")
+    assert len(jobs) == 300
+    assert time.process_time() - start < 2  # Splitting it in words took much longer.
